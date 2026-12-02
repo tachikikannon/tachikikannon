@@ -2,12 +2,11 @@
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
-import { createClient } from '@/lib/supabase'
+import { submitForm } from '@/lib/submitForm'
 
 type Status = 'idle' | 'loading' | 'error'
 
 export default function WeddingApplyForm() {
-  const supabase = createClient()
   const t = useTranslations('prayerWeddingApply')
   const tc = useTranslations('common')
   const tPrayer = useTranslations('prayer')
@@ -47,21 +46,14 @@ export default function WeddingApplyForm() {
       form.notes ? `\n【ご要望・ご質問】\n${form.notes}` : '',
     ].filter(Boolean).join('\n')
 
-    const id = crypto.randomUUID()
-    const { error } = await supabase.from('contacts').insert({
-      id,
+    const ok = await submitForm('contact', {
       name: form.name,
       email: form.email,
       subject: '仏前式（結婚式）のご相談・お申し込み',
       message,
       source: 'event_application',
     })
-    if (error) { setStatus('error'); return }
-    await fetch('/api/notify/contact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, name: form.name, email: form.email, subject: '仏前式（結婚式）のご相談・お申し込み', message }),
-    }).catch(() => {})
+    if (!ok) { setStatus('error'); return }
     setStatus('idle')
     setStep('done')
     window.scrollTo({ top: 0, behavior: 'smooth' })

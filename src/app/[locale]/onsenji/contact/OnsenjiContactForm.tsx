@@ -1,10 +1,9 @@
 'use client'
 import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { createClient } from '@/lib/supabase'
+import { submitForm } from '@/lib/submitForm'
 
 export default function OnsenjiContactForm() {
-  const supabase = createClient()
   const t = useTranslations('onsenjiContact')
   const locale = useLocale()
   // フリガナは日本語話者向けの慣習で、外国語話者には該当しないため日本語以外では欄自体を出さない。
@@ -24,18 +23,12 @@ export default function OnsenjiContactForm() {
 
   async function handleSubmit() {
     setStatus('loading')
-    const id = crypto.randomUUID()
     // contactsテーブルはsubject必須で温泉寺専用の区分カラムが無いため、
     // 管理画面の一覧で見分けられるよう件名の先頭に【温泉寺】を付ける。
     const message = showNameKana && form.nameKana ? `フリガナ：${form.nameKana}\n\n${form.message}` : form.message
     const submission = { name: form.name, email: form.email, message, subject: `【温泉寺】${t('title')}` }
-    const { error } = await supabase.from('contacts').insert({ ...submission, id })
-    if (error) { setStatus('error'); return }
-    await fetch('/api/notify/contact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...submission, id, locale, temple: 'onsenji' }),
-    }).catch(() => {})
+    const ok = await submitForm('contact', { ...submission, locale, temple: 'onsenji' })
+    if (!ok) { setStatus('error'); return }
     setStatus('idle')
     setStep('done')
   }

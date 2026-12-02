@@ -6,6 +6,7 @@ import Image from '@/components/SafeImage'
 import { Link } from '@/i18n/navigation'
 import { createClient } from '@/lib/supabase'
 import { APPLICATION_CATEGORIES, MEDIA_CATEGORIES, INTERVIEW_FORMATS, TIME_SLOTS, type Media } from '@/types'
+import { submitForm } from '@/lib/submitForm'
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 
@@ -132,16 +133,10 @@ export default function OnsenjiApplyForm() {
   async function handleSubmit() {
     setSubmitting(true)
     setSubmitError(false)
-    const id = crypto.randomUUID()
     const { email_confirm, ...payload } = form
     void email_confirm
-    const { error } = await supabase.from('applications').insert({ ...payload, id })
-    if (error) { setSubmitError(true); setSubmitting(false); return }
-    await fetch('/api/notify/application', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, id }),
-    }).catch(() => {})
+    const ok = await submitForm('application', payload)
+    if (!ok) { setSubmitError(true); setSubmitting(false); return }
     setSubmitting(false)
     setStep('done')
     window.scrollTo({ top: 0, behavior: 'smooth' })

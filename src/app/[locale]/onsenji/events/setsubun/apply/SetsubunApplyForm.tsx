@@ -2,12 +2,11 @@
 import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
-import { createClient } from '@/lib/supabase'
+import { submitForm } from '@/lib/submitForm'
 
 type Status = 'idle' | 'loading' | 'error'
 
 export default function SetsubunApplyForm() {
-  const supabase = createClient()
   const t = useTranslations('onsenjiSetsubunApply')
   const tSet = useTranslations('onsenjiSetsubun')
   const tc = useTranslations('common')
@@ -45,21 +44,14 @@ export default function SetsubunApplyForm() {
       form.wish2 ? `【願い事2】${form.wish2}` : '',
     ].filter(Boolean).join('\n')
 
-    const id = crypto.randomUUID()
-    const { error } = await supabase.from('contacts').insert({
-      id,
+    const ok = await submitForm('contact', {
       name: form.name,
       email: form.email,
       subject: '【1月下旬】温泉寺 節分大祭 御札申し込み',
       message,
       source: 'event_application',
     })
-    if (error) { setStatus('error'); return }
-    await fetch('/api/notify/contact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, name: form.name, email: form.email, subject: '【1月下旬】温泉寺 節分大祭 御札申し込み', message }),
-    }).catch(() => {})
+    if (!ok) { setStatus('error'); return }
     setStatus('idle')
     setStep('done')
     window.scrollTo({ top: 0, behavior: 'smooth' })

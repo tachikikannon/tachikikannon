@@ -2,10 +2,9 @@
 import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
-import { createClient } from '@/lib/supabase'
+import { submitForm } from '@/lib/submitForm'
 
 export default function ContactForm() {
-  const supabase = createClient()
   const t = useTranslations('contact')
   const tc = useTranslations('common')
   const locale = useLocale()
@@ -28,16 +27,10 @@ export default function ContactForm() {
 
   async function handleSubmit() {
     setStatus('loading')
-    const id = crypto.randomUUID()
     const message = showNameKana && form.nameKana ? `フリガナ：${form.nameKana}\n\n${form.message}` : form.message
     const payload = { name: form.name, email: form.email, subject: form.subject, message }
-    const { error } = await supabase.from('contacts').insert({ ...payload, id })
-    if (error) { setStatus('error'); return }
-    await fetch('/api/notify/contact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, id, locale, temple: 'chuzenji' }),
-    }).catch(() => {})
+    const ok = await submitForm('contact', { ...payload, locale, temple: 'chuzenji' })
+    if (!ok) { setStatus('error'); return }
     setStatus('idle')
     setStep('done')
     window.scrollTo({ top: 0, behavior: 'smooth' })

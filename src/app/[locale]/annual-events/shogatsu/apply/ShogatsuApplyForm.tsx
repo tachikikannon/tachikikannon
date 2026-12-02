@@ -2,8 +2,8 @@
 import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
-import { createClient } from '@/lib/supabase'
 import { calcShippingFeeByWeight, type ShippingTier } from '@/lib/shipping'
+import { submitForm } from '@/lib/submitForm'
 
 type Status = 'idle' | 'loading' | 'error'
 type ShipMode = 'same' | 'separate'
@@ -41,7 +41,6 @@ function FeeSelect({ value, onChange, options, placeholder }: { value: string; o
 }
 
 export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: { fees: Fee[]; shippingTiers: ShippingTier[] }) {
-  const supabase = createClient()
   const t = useTranslations('shogatsuApply')
   const tS = useTranslations('shogatsu')
   const tc = useTranslations('common')
@@ -158,21 +157,14 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
       notes ? `\n【備考】\n${notes}` : '',
     ].filter(Boolean).join('\n')
 
-    const id = crypto.randomUUID()
-    const { error } = await supabase.from('contacts').insert({
-      id,
+    const ok = await submitForm('contact', {
       name: form.name,
       email: form.email,
       subject: '【1月1日】正月元旦特別護摩祈願 申し込み',
       message,
       source: 'event_application',
     })
-    if (error) { setStatus('error'); return }
-    await fetch('/api/notify/contact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, name: form.name, email: form.email, subject: '【1月1日】正月元旦特別護摩祈願 申し込み', message }),
-    }).catch(() => {})
+    if (!ok) { setStatus('error'); return }
     setStatus('idle')
     setStep('done')
     window.scrollTo({ top: 0, behavior: 'smooth' })

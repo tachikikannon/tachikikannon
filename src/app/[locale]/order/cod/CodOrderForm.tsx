@@ -9,6 +9,7 @@ import {
   type GoodsWeights, type ShippingTier,
 } from '@/lib/shipping'
 import type { GoodsItem, CodOrderItem } from '@/types'
+import { submitForm } from '@/lib/submitForm'
 
 type Row = { key: number; goodsId: string; customName: string; quantity: number }
 
@@ -100,14 +101,8 @@ export default function CodOrderForm() {
       shipping_fee: shippingFee ?? 0,
       status: 'unconfirmed' as const,
     }
-    const { data, error } = await supabase.from('cod_orders').insert(payload).select('id').single()
-    if (error) { setStatus('error'); setErrorMsg(t('submitError')); return }
-
-    await fetch('/api/notify/cod-order', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, id: data?.id }),
-    }).catch(() => {})
+    const ok = await submitForm('cod-order', payload)
+    if (!ok) { setStatus('error'); setErrorMsg(t('submitError')); return }
 
     setStatus('done')
   }
