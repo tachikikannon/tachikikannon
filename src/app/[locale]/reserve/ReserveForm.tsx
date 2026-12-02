@@ -1,10 +1,9 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import ReservationCalendar from '@/components/ReservationCalendar'
-import { createClient } from '@/lib/supabase'
 import { getSeason, getTimeSlots } from '@/lib/reservationSlots'
 import type { ReservationType } from '@/types'
 
@@ -12,7 +11,6 @@ const RESERVATION_TYPES: ReservationType[] = ['prayer', 'shakyou', 'shabutu', 'j
 const PURPOSE_VALUES = ['gokigan', 'newcar', 'anzan', 'shichigosan', 'other']
 
 export default function ReserveForm({ fees }: { fees: Record<ReservationType, string> }) {
-  const supabase = createClient()
   const searchParams = useSearchParams()
   const t = useTranslations('reserve')
   const tc = useTranslations('common')
@@ -56,6 +54,8 @@ export default function ReserveForm({ fees }: { fees: Record<ReservationType, st
   const [status, setStatus] = useState<'idle'|'loading'|'error'>('idle')
   // 送信前に表示する注意事項ポップアップの本文（nullなら非表示）
   const [noticeText, setNoticeText] = useState<string | null>(null)
+  // 送信中の予約番号（エラー後に同じ画面から再送信したときの二重登録防止用）
+  const submissionIdRef = useRef<string | null>(null)
 
   function goToConfirm(e: React.FormEvent) {
     e.preventDefault()
@@ -64,6 +64,8 @@ export default function ReserveForm({ fees }: { fees: Record<ReservationType, st
   }
 
   function backToInput() {
+    // 入力内容を変えて送り直す場合は別の予約として扱う
+    submissionIdRef.current = null
     setStep('input')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -105,7 +107,9 @@ export default function ReserveForm({ fees }: { fees: Record<ReservationType, st
     // 予約番号（LINE通知等で使用）をクライアント側で採番する。
     // anonロールにはreservationsのSELECT権限が無くinsert後にDB生成IDを
     // 取得できないため、この方式でIDを先に確定させてinsert/通知の両方に使う。
-    const id = crypto.randomUUID()
+    // 同じ確認画面からの再送信では同じ番号を使い、サーバー側で二重登録を防ぐ。
+    const id = submissionIdRef.current ?? crypto.randomUUID()
+    submissionIdRef.current = id
     // 護摩祈願の場合、御祈願の内容（御祈願／新車祈祷／安産祈願／七五三祈願／その他）を
     // 備考欄の先頭に付記して送信する（メール本文で担当者がひと目でわかるように）。
     // goma_purposeカラムにも同じ内容を保存し、管理画面・カレンダーの表示に使う。
@@ -118,17 +122,17 @@ export default function ReserveForm({ fees }: { fees: Record<ReservationType, st
       ...form, notes, name_kana: showNameKana ? form.name_kana : form.name,
       goma_purpose: form.type === 'prayer' ? purpose : null,
     }
-    const { data: defaultCategory } = await supabase
-      .from('reservation_categories').select('id').eq('is_default', true).maybeSingle()
-    const { error } = await supabase.from('reservations')
-      .insert({ ...submission, id, status: 'unconfirmed', category_id: defaultCategory?.id ?? null, locale })
-    if (error) { setStatus('error'); return }
-    // メール・LINE通知（失敗してもフォーム送信は成功扱い）
-    await fetch('/api/notify/reservation', {
+    // 予約の保存と通知（メール・LINE・自動返信）はサーバー側でまとめて行う。
+    // 以前はここで保存したあと別の通信で通知を依頼していたため、その間に
+    // 電波が切れると予約だけ入って通知が届かないことがあった。
+    const res = await fetch('/api/reservations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...submission, id, locale }),
-    }).catch(() => {})
+    }).catch(() => null)
+    const result = res ? await res.json().catch(() => null) : null
+    if (!res?.ok || !result?.ok) { setStatus('error'); return }
+    submissionIdRef.current = null
     setStatus('idle')
     setStep('done')
     window.scrollTo({ top: 0, behavior: 'smooth' })
