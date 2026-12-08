@@ -6,6 +6,7 @@ import { getTranslations } from 'next-intl/server'
 import { Link } from '@/i18n/navigation'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
+import TempleCrest from '@/components/TempleCrest'
 import ZoomableImage from '@/components/ZoomableImage'
 import { getLocalizedContent, pickLocalized } from '@/lib/site-content'
 import type { Locale } from '@/i18n/routing'
@@ -120,7 +121,7 @@ type EventCard = {
   timeLabel: string
   name: string
   desc: string
-  image: string
+  image: string | null // null＝写真なし（白背景に寺紋を表示）
   alt: string
   href: string
   applyHref: string | null
@@ -169,7 +170,7 @@ export default async function AnnualEventsPage({
       timeLabel: pickLocalized(loc, ev.time_label ?? '', ev.time_label_en),
       name: pickLocalized(loc, ev.title, ev.title_en),
       desc: pickLocalized(loc, ev.desc_text, ev.desc_text_en),
-      image: ev.cover_url ?? '/images/chuzenji/events/gyouji.JPEG',
+      image: ev.cover_url || null,
       alt: ev.title,
       href: `/annual-events/m/${ev.slug}`,
       applyHref: ev.apply_url,
@@ -210,11 +211,19 @@ export default async function AnnualEventsPage({
                 {group.cards.map(ev => (
                   <article key={ev.key} className="bg-white rounded-2xl shadow-sm overflow-hidden border border-gray-100">
                     <div className="relative h-56 md:h-72">
-                      <ZoomableImage src={ev.image} alt={ev.alt} fill className="object-cover" />
-                      <div className="absolute inset-0 bg-gradient-to-t from-navy/80 via-navy/20 to-transparent" />
+                      {ev.image ? (
+                        <>
+                          <ZoomableImage src={ev.image} alt={ev.alt} fill className="object-cover" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-navy/80 via-navy/20 to-transparent" />
+                        </>
+                      ) : (
+                        <div className="absolute inset-0 bg-white border-b border-gray-100 flex items-start justify-center pt-6 md:pt-8">
+                          <TempleCrest className="w-28 h-28 md:w-40 md:h-40 bg-navy" />
+                        </div>
+                      )}
                       <div className="absolute bottom-0 left-0 p-6">
-                        <p className="text-gold text-xs tracking-widest mb-1">{ev.dateLabel}　{ev.timeLabel}</p>
-                        <h3 className="font-serif text-2xl text-white">{ev.name}</h3>
+                        <p className={`${ev.image ? 'text-gold' : 'text-[#8a6d3b]'} text-xs tracking-widest mb-1`}>{ev.dateLabel}　{ev.timeLabel}</p>
+                        <h3 className={`font-serif text-2xl ${ev.image ? 'text-white' : 'text-navy'}`}>{ev.name}</h3>
                       </div>
                       <div className="absolute top-4 left-4 w-14 h-14 rounded-xl bg-navy/80 backdrop-blur-sm flex items-center justify-center">
                         <span className="text-gold text-sm font-medium">{ev.monthLabel}</span>

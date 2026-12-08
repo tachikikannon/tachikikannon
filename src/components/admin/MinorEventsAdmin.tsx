@@ -227,7 +227,7 @@ export default function MinorEventsAdmin({ site, title, accent = 'chuzenji' }: {
             </div>
 
             <div>
-              <label className="admin-label">カード写真URL（画像管理からコピー）</label>
+              <label className="admin-label">カード写真URL（画像管理からコピー。空欄なら白背景に寺紋を表示）</label>
               <input className="admin-input" value={editing.cover_url ?? ''} onChange={e => setEditing({...editing, cover_url: e.target.value})} />
             </div>
             <div>
