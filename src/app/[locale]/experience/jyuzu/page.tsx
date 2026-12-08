@@ -9,6 +9,7 @@ import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import MaterialSwatches from '@/components/MaterialSwatches'
 import ZoomableImage from '@/components/ZoomableImage'
+import { SeasonalTimes } from '@/components/VisitingHours'
 import { getLocalizedContent } from '@/lib/site-content'
 import type { Locale } from '@/i18n/routing'
 
@@ -347,15 +348,18 @@ export default async function JyuzuPage({
             <div className="overflow-x-auto mb-4">
               <table className="w-full text-sm border-collapse">
                 <tbody>
-                  {[
+                  {([
                     [t('tableDays'), g('jyuzu_days')],
-                    [t('tableTime'), `${g('jyuzu_hours_summer')}　${g('jyuzu_hours_winter')}`],
+                    [t('tableTime'), <SeasonalTimes key="hours" items={[
+                      { months: [4, 5, 6, 7, 8, 9, 10], text: g('jyuzu_hours_summer') },
+                      { months: [11, 12, 1, 2, 3], text: g('jyuzu_hours_winter') },
+                    ]} />],
                     [t('tableDuration'), g('jyuzu_time')],
                     [t('tableCapacity'), g('jyuzu_capacity')],
                     [t('tableFee'), g('jyuzu_fee')],
                     [t('tableTarget'), g('jyuzu_target')],
                     [t('tablePlace'), g('jyuzu_place')],
-                  ].map(([k, v]) => (
+                  ] as [string, React.ReactNode][]).map(([k, v]) => (
                     <tr key={k} className="border border-gray-200">
                       <th className="bg-navy text-white text-left px-4 py-3 w-32 text-sm font-medium whitespace-nowrap">{k}</th>
                       <td className="px-4 py-3 bg-white whitespace-pre-line">{v}</td>

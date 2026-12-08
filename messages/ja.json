@@ -82,8 +82,7 @@
     "changesText": "当寺は、必要に応じて本ポリシーを変更することがあります。変更後のポリシーは当サイトに掲載した時点で効力を生じます。",
     "contactHeading": "お問い合わせ窓口",
     "contactName": "日光山輪王寺 立木観音",
-    "contactAddress": "〒321-1661 栃木県日光市中宮祠2578",
-    "contactHours": "受付時間：拝観時間内"
+    "contactAddress": "〒321-1661 栃木県日光市中宮祠2578"
   },
   "blog": {
     "title": "ブログ",
@@ -199,6 +198,7 @@
     "confirmSubmitText": "この内容で予約を送信します。よろしいですか？"
   },
   "reservationCalendar": {
+    "receptionHours": "{month}の受付時間：{hours}",
     "prevWeek": "← 前の1週間",
     "nextWeek": "次の1週間 →",
     "today": "今日",
@@ -235,7 +235,6 @@
     "submitting": "送信中...",
     "submit": "申請する",
     "phoneContactTitle": "お電話でのお問い合わせ",
-    "phoneHours": "受付時間：拝観時間内",
     "doneTitle": "申請を受け付けました",
     "doneText": "通常3〜5営業日以内にご返信いたします。しばらくお待ちください。",
     "doneSummaryHeading": "送信内容の控え",
@@ -262,10 +261,10 @@
     "attachmentErrorSize": "ファイルサイズは10MB以内にしてください。",
     "attachmentErrorUpload": "アップロードに失敗しました。もう一度お試しください。",
     "sectionMediaHeading": "メディア情報",
-    "filmingFeeHeading": "立木観音使用料",
-    "filmingFeeMorning": "参拝時間の午前（8時～12時）：10,000円",
-    "filmingFeeAfternoon": "参拝時間の午後（13時～17時）：10,000円",
-    "filmingFeeFullDay": "参拝時間の終日（8時～17時）：20,000円",
+    "filmingFeeHeading": "立木観音使用料（{month}の参拝時間の場合）",
+    "filmingFeeMorning": "参拝時間の午前（{open}～12:00）：10,000円",
+    "filmingFeeAfternoon": "参拝時間の午後（13:00～{close}）：10,000円",
+    "filmingFeeFullDay": "参拝時間の終日（{open}～{close}）：20,000円",
     "filmingFeeOutside": "参拝時間外：50,000円",
     "filmingFeeExclusiveNote": "※貸切にする場合は、要相談。",
     "personalShootOption": "個人撮影（メディア以外に使われる方）",
@@ -349,7 +348,6 @@
     "confirmSubmit": "この内容で送信する",
     "goToConfirm": "確認画面へ",
     "phoneContactTitle": "お電話でのお問い合わせ",
-    "phoneHours": "受付時間：拝観時間内",
     "doneTitle": "お問い合わせを受け付けました",
     "doneText": "通常3〜5営業日以内にご返信いたします。しばらくお待ちください。",
     "doneSummaryHeading": "送信内容の控え",
@@ -467,7 +465,6 @@
     "goToConfirm": "確認画面へ",
     "afterSubmitNote": "送信後、確認メールをお送りします。",
     "phoneApplyTitle": "お電話でのお申し込み",
-    "phoneHours": "受付時間：拝観時間内（8時〜17時）",
     "doneTitle": "お申し込みを受け付けました",
     "doneText1": "6月18日 観音講・大護摩供・地蔵流しの御札申し込みを承りました。",
     "doneText2": "ご不明な点はお電話（0288-55-0013）までお問い合わせください。",
@@ -558,7 +555,6 @@
     "goToConfirm": "確認画面へ",
     "afterSubmitNote": "送信後、確認メールをお送りします。",
     "phoneApplyTitle": "お電話でのお申し込み",
-    "phoneHours": "受付時間：拝観時間内（8時〜17時）",
     "doneTitle": "お申し込みを受け付けました",
     "doneText1": "8月4日 船禅頂のお申し込みを承りました。",
     "doneText2": "ご不明な点はお電話（0288-55-0013）までお問い合わせください。",
@@ -651,7 +647,6 @@
     "goToConfirm": "確認画面へ",
     "afterSubmitNote": "送信後、確認メールをお送りします。",
     "phoneApplyTitle": "お電話でのお申し込み",
-    "phoneHours": "受付時間：拝観時間内（8時〜17時）",
     "doneTitle": "お申し込みを受け付けました",
     "doneText1": "1月1日 正月元旦特別護摩祈願のお申し込みを承りました。",
     "doneText2": "ご不明な点はお電話（0288-55-0013）までお問い合わせください。",
@@ -1241,7 +1236,6 @@
     "tableFeeHeader": "御祈願料",
     "tableSizeHeader": "御札サイズ",
     "phoneNote": "お電話でのお申し込み",
-    "phoneHours": "受付時間：拝観時間内（8時〜17時）",
     "backToPrayer": "← 御祈願ページに戻る"
   },
   "prayerCodApply": {
@@ -1285,8 +1279,7 @@
     "doneTitle": "お申し込みを受け付けました",
     "doneText": "代金引換にて御札を発送いたします。到着まで今しばらくお待ちください。内容確認のご連絡をする場合がございます。",
     "backToPrayer": "← 御祈願ページに戻る",
-    "phoneApplyTitle": "お電話でのお申し込み",
-    "phoneHours": "受付時間：拝観時間内（8時〜17時）"
+    "phoneApplyTitle": "お電話でのお申し込み"
   },
   "goshuin": {
     "title": "御朱印",
@@ -1299,6 +1292,12 @@
     "quickPrayer": "御祈願",
     "quickExperience": "写経・写仏体験",
     "quickGoods": "授与品・通販"
+  },
+  "visitingHours": {
+    "phone": "受付時間：拝観時間内（{month}は{hours}）",
+    "month": "{month}は{hours}",
+    "now": "現在",
+    "faqAnswer": "{month}の拝観時間は{hours}です。（4月〜10月は{peak}、11月・3月は{shoulder}、12月〜2月は{winter}）"
   },
   "faq": {
     "title": "よくある質問"

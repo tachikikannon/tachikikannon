@@ -3,6 +3,7 @@ import { Resend } from 'resend'
 import { sendLinePush } from '@/lib/line'
 import { sendGmail } from '@/lib/gmail'
 import { markAutoReplySent } from '@/lib/notifyStatus'
+import { phoneHoursForMail } from '@/lib/visitingHoursServer'
 
 type Temple = 'chuzenji' | 'onsenji'
 
@@ -39,6 +40,10 @@ export async function notifyNewContact(input: any): Promise<void> {
     const resend = new Resend(process.env.RESEND_API_KEY)
     const { id, name, email, subject, message, locale, temple } = input
     const isEnglish = locale === 'en'
+    // 温泉寺は立木観音と拝観時間が異なるため、具体的な時間は載せない
+    const phoneHours = temple === 'onsenji'
+      ? (isEnglish ? 'during visiting hours' : '拝観時間内')
+      : await phoneHoursForMail(isEnglish ? 'en' : 'ja')
     const info = TEMPLE_INFO[(temple as Temple) === 'onsenji' ? 'onsenji' : 'chuzenji']
     const toEmail = process.env.NOTIFY_EMAIL!
     const adminUrl = `${process.env.SITE_URL ?? ''}/admin/contacts`
@@ -93,7 +98,7 @@ export async function notifyNewContact(input: any): Promise<void> {
                 <span style="white-space:pre-wrap;">${message}</span>
               </div>
               <p style="font-size:13px;color:#555;">
-                TEL: +81-288-55-0013 (during visiting hours)
+                TEL: +81-288-55-0013 (${phoneHours})
               </p>
             </div>
             <div style="background:#f5f2ec;padding:16px;text-align:center;font-size:11px;color:#999;">
@@ -115,7 +120,7 @@ export async function notifyNewContact(input: any): Promise<void> {
                 <span style="white-space:pre-wrap;">${message}</span>
               </div>
               <p style="font-size:13px;color:#555;">
-                TEL：${info.tel}（受付時間：拝観時間内）
+                TEL：${info.tel}（受付時間：${phoneHours}）
               </p>
             </div>
             <div style="background:#f5f2ec;padding:16px;text-align:center;font-size:11px;color:#999;">

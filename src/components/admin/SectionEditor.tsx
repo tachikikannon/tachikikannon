@@ -72,6 +72,7 @@ export default function SectionEditor({ title, href, fields, accent = 'navy' }: 
         {fields.map((field) => (
           <div key={field.key}>
             <label className="admin-label">{field.label}</label>
+            {'hint' in field && field.hint && <p className="text-xs text-gray-400 mb-2">{field.hint}</p>}
             {field.type === 'boolean' ? (
               <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
                 <input

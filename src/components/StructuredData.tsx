@@ -1,4 +1,6 @@
 import type { Locale } from '@/i18n/routing'
+import type { HoursRange, SeasonHours } from '@/lib/visitingHours'
+import { getSeasonHours } from '@/lib/visitingHoursServer'
 
 const SITE_URL = process.env.SITE_URL || 'https://tachikikannon.vercel.app'
 
@@ -27,24 +29,25 @@ async function getSiteSettings(keys: string[]) {
   }
 }
 
-// 拝観時間（4〜10月 8:00〜17:00／11月・3月 8:00〜16:00／12〜2月 8:30〜15:30）を
-// 実行時の年を使って生成する。年をハードコードしないことで来年以降も更新不要にする
-function chuzenjiOpeningHours() {
+// 拝観時間（管理画面「拝観案内」の季節ごとの時間）を実行時の年を使って生成する。
+// 年をハードコードしないことで来年以降も更新不要にする
+function chuzenjiOpeningHours({ peak, shoulder, winter }: SeasonHours) {
   const y = new Date().getFullYear()
   const isLeap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
   const febEnd = isLeap ? '02-29' : '02-28'
-  const seasons: { from: string; through: string; opens: string; closes: string }[] = [
-    { from: `${y}-01-01`, through: `${y}-${febEnd}`, opens: '08:30', closes: '15:30' },
-    { from: `${y}-03-01`, through: `${y}-03-31`, opens: '08:00', closes: '16:00' },
-    { from: `${y}-04-01`, through: `${y}-10-31`, opens: '08:00', closes: '17:00' },
-    { from: `${y}-11-01`, through: `${y}-11-30`, opens: '08:00', closes: '16:00' },
-    { from: `${y}-12-01`, through: `${y}-12-31`, opens: '08:30', closes: '15:30' },
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+  const seasons: { from: string; through: string; hours: HoursRange }[] = [
+    { from: `${y}-01-01`, through: `${y}-${febEnd}`, hours: winter },
+    { from: `${y}-03-01`, through: `${y}-03-31`, hours: shoulder },
+    { from: `${y}-04-01`, through: `${y}-10-31`, hours: peak },
+    { from: `${y}-11-01`, through: `${y}-11-30`, hours: shoulder },
+    { from: `${y}-12-01`, through: `${y}-12-31`, hours: winter },
   ]
   return seasons.map(s => ({
     '@type': 'OpeningHoursSpecification',
     dayOfWeek: DAYS,
-    opens: s.opens,
-    closes: s.closes,
+    opens: hhmm(s.hours.open),
+    closes: hhmm(s.hours.close),
     validFrom: s.from,
     validThrough: s.through,
   }))
@@ -85,7 +88,7 @@ export async function ChuzenjiStructuredData({ locale }: { locale: Locale }) {
           addressCountry: 'JP',
         },
     sameAs: SAME_AS,
-    openingHoursSpecification: chuzenjiOpeningHours(),
+    openingHoursSpecification: chuzenjiOpeningHours(await getSeasonHours()),
   }
 
   return (

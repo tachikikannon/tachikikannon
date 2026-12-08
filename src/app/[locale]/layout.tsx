@@ -4,6 +4,9 @@ import { notFound } from 'next/navigation'
 import { setRequestLocale } from 'next-intl/server'
 import { routing } from '@/i18n/routing'
 import NoMediaSave from '@/components/NoMediaSave'
+import VisitingHoursProvider from '@/components/VisitingHoursProvider'
+import { currentMonthJST } from '@/lib/visitingHours'
+import { getSeasonHours } from '@/lib/visitingHoursServer'
 
 const SITE_META = {
   ja: {
@@ -56,11 +59,14 @@ export default async function LocaleLayout({
   }
 
   setRequestLocale(locale)
+  const seasonHours = await getSeasonHours()
 
   return (
     <NextIntlClientProvider>
       <NoMediaSave />
-      {children}
+      <VisitingHoursProvider initialMonth={currentMonthJST()} seasonHours={seasonHours}>
+        {children}
+      </VisitingHoursProvider>
     </NextIntlClientProvider>
   )
 }

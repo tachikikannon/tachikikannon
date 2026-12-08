@@ -1,11 +1,12 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
+import { upgradeFaqHours } from '@/lib/visitingHours'
 
 type FaqItem = { q: string; a: string }
 
 const DEFAULT_FAQS: FaqItem[] = [
-  { q: '拝観時間を教えてください。', a: '4月〜10月は8:00〜17:00、11月と3月は9:00〜16:00、12月～２月は午前8時30分〜午後3時30分です。' },
+  { q: '拝観時間を教えてください。', a: '{拝観時間}' },
   { q: '拝観料はいくらですか？', a: '大人500円、小中学生200円です。' },
   { q: '障がい者の拝観料の免除、減免はありますか？', a: '障がい者手帳、療育手帳をお持ちであれば、ご来山の際に原本をご提示いただくことで割引になります。ご本人のみ拝観料が大人の方100円、小中学生無料でお参りいただけます。' },
   { q: '御祈願の予約は必要ですか？', a: '事前予約をお勧めしております。当日受付も可能な場合がありますが、混雑時はお断りする場合がございます。' },
@@ -17,7 +18,7 @@ const DEFAULT_FAQS: FaqItem[] = [
   { q: 'ペットは連れてはいれますか？', a: '入れます。お堂の中に入るにはキャリーバックをご持参いただき、お参りください。' },
 ]
 const DEFAULT_FAQS_EN: FaqItem[] = [
-  { q: 'What are the visiting hours?', a: '8:00 AM–5:00 PM from April to October, 9:00 AM–4:00 PM in November and March, and 8:30 AM–3:30 PM from December to February.' },
+  { q: 'What are the visiting hours?', a: '{拝観時間}' },
   { q: 'What is the admission fee?', a: '¥500 for adults, ¥200 for elementary/junior high school students.' },
   { q: 'Is there a discount or fee waiver for visitors with disabilities?', a: 'If you hold a physical disability certificate or a rehabilitation (therapeutic) certificate, please present the original at the time of your visit for a discount. The discount applies to the certificate holder only: ¥100 for adults, and free admission for elementary/junior high school students.' },
   { q: 'Is a reservation required for prayer services?', a: 'Reservations are recommended. Same-day reception may be possible, but may be declined during busy periods.' },
@@ -52,13 +53,13 @@ export default function FaqAdmin() {
     supabase.from('site_content').select('key,value').then(({ data }) => {
       const faqRow = data?.find(r => r.key === 'faq_items')
       if (faqRow?.value) {
-        try { setItems(JSON.parse(faqRow.value)) } catch { setItems(DEFAULT_FAQS) }
+        try { setItems(JSON.parse(upgradeFaqHours(faqRow.value))) } catch { setItems(DEFAULT_FAQS) }
       } else {
         setItems(DEFAULT_FAQS)
       }
       const faqRowEn = data?.find(r => r.key === 'faq_items_en')
       if (faqRowEn?.value) {
-        try { setItemsEn(JSON.parse(faqRowEn.value)) } catch { setItemsEn(DEFAULT_FAQS_EN) }
+        try { setItemsEn(JSON.parse(upgradeFaqHours(faqRowEn.value))) } catch { setItemsEn(DEFAULT_FAQS_EN) }
       } else {
         setItemsEn(DEFAULT_FAQS_EN)
       }
@@ -192,6 +193,7 @@ export default function FaqAdmin() {
       </div>
 
       <h2 className="text-sm font-medium text-gray-500 tracking-widest mb-3 uppercase">質問と回答（日本語）</h2>
+      <p className="text-xs text-gray-400 mb-3">回答に {'{拝観時間}'} と書くと、その月の拝観時間の案内文が自動で入ります（英語も同じ書き方です）。</p>
       <div className="space-y-4 mb-6">
         {items.map((item, i) => (
           <div key={i} className="bg-white rounded-xl shadow-sm p-5 border border-gray-100">

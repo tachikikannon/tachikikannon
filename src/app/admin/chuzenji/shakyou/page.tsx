@@ -45,7 +45,7 @@ const FIELDS = [
   { key: 'shakyou_time', label: '所要時間', defaultValue: '約15分', translatable: true },
   { key: 'shakyou_target', label: '対象', defaultValue: '小学生以上', translatable: true, defaultValueEn: 'Elementary school age and up' },
   { key: 'shakyou_place',  label: '受付場所', defaultValue: '寺務所 体験受付窓口', translatable: true },
-  { key: 'shakyou_hours',  label: '受付時間', defaultValue: '拝観時間内（閉門1時間前まで）', translatable: true },
+  { key: 'shakyou_hours',  label: '受付時間', hint: 'この文の下に、その月の時間（例：12月は8:30〜14:30）が自動で表示されます。', defaultValue: '拝観時間内（閉門1時間前まで）', translatable: true },
   { key: 'shakyou_goshuin_note', label: '特別御朱印 補足（体験内容の下に表示）', defaultValue: '※特別御朱印は体験料に含まれています。別途購入はできません。', translatable: true },
   { key: 'shakyou_heading_items', label: '「持ち物・服装」見出し', defaultValue: '持ち物・服装', translatable: true },
   {

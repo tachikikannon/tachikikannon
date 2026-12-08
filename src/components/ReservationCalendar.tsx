@@ -2,6 +2,8 @@
 import { useState, useEffect } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase'
+import { useVisitingHours } from '@/components/VisitingHoursProvider'
+import { formatRange, monthLabel, SHAKYOU_LAST_ENTRY_MINUTES, type SeasonHours } from '@/lib/visitingHours'
 import type { ReservationType } from '@/types'
 import { getTimeSlots, blockedDateMatchesType, getSeason, parseSlotMinutes, nowInJST, toDateStr, getMonday } from '@/lib/reservationSlots'
 
@@ -13,14 +15,9 @@ type Category = { id: string; name: string }
 
 // "午前"/"午後" ラベル枠の当日受付締切（分）。それ以外のラベルはnullを返す。
 // 午前は11:45で締切。午後は拝観時間の閉門1時間前（季節により変動）で締切。
-function getLabelSlotCutoffMinutes(slot: string, month: number): number | null {
+function getLabelSlotCutoffMinutes(slot: string, month: number, seasonHours: SeasonHours): number | null {
   if (slot === '午前') return 11 * 60 + 45
-  if (slot === '午後') {
-    const season = getSeason(month)
-    if (season === 'peak') return 16 * 60        // 4〜10月: 閉門17:00
-    if (season === 'shoulder') return 15 * 60     // 3・11月: 閉門16:00
-    return 14 * 60 + 30                           // 12〜2月: 閉門15:30
-  }
+  if (slot === '午後') return seasonHours[getSeason(month)].close - SHAKYOU_LAST_ENTRY_MINUTES
   return null
 }
 
@@ -58,6 +55,8 @@ export default function ReservationCalendar({
   const t = useTranslations('reservationCalendar')
   const locale = useLocale()
   const dateLocale = locale === 'en' ? 'en-US' : 'ja-JP'
+  const lang = locale === 'en' ? 'en' : 'ja'
+  const { seasonHours } = useVisitingHours()
   const DAY_LABELS = t.raw('days') as string[]
   const now = nowInJST()
   // サーバー描画時とクライアントのhydration時とで現在時刻がズレることがあり、
@@ -183,6 +182,11 @@ export default function ReservationCalendar({
 
   const canGoPrev = weekStart > today
 
+  // 写経・写仏は「午前／午後」の枠なので、表示中の週の月に合わせた受付時間を添える
+  const receptionMonths = reservationType === 'shakyou' || reservationType === 'shabutu'
+    ? Array.from(new Set(weekDays.map(d => d.getUTCMonth() + 1)))
+    : []
+
   return (
     <div className="overflow-x-auto" style={{ overflowY: 'visible' }}>
       {/* 週ナビゲーション */}
@@ -199,6 +203,19 @@ export default function ReservationCalendar({
           {t('nextWeek')}
         </button>
       </div>
+
+      {receptionMonths.length > 0 && (
+        <p className="text-xs text-gray-500 mb-2">
+          {receptionMonths.map(m => {
+            const { open, close } = seasonHours[getSeason(m)]
+            return (
+              <span key={m} className="inline-block mr-4">
+                {t('receptionHours', { month: monthLabel(m, lang), hours: formatRange({ open, close: close - SHAKYOU_LAST_ENTRY_MINUTES }, lang) })}
+              </span>
+            )
+          })}
+        </p>
+      )}
 
       {/* テーブル */}
       <table className="w-full border-collapse text-sm">
@@ -241,7 +258,7 @@ export default function ReservationCalendar({
                 const isPast = d < today
                 const isToday = dateStr === toDateStr(today)
                 const slotMinutes = parseSlotMinutes(slot)
-                const labelCutoffMinutes = getLabelSlotCutoffMinutes(slot, d.getUTCMonth() + 1)
+                const labelCutoffMinutes = getLabelSlotCutoffMinutes(slot, d.getUTCMonth() + 1, seasonHours)
                 // 今日の枠は、開始時刻（または"午前"/"午後"の受付締切）を過ぎていたら予約不可にする。
                 // 管理画面からの登録は締切後も可能とする。
                 const slotTimePassed = !isAdmin && isToday && (

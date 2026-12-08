@@ -7,7 +7,9 @@ import { Link } from '@/i18n/navigation'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import ZoomableImage from '@/components/ZoomableImage'
+import { MonthHours } from '@/components/VisitingHours'
 import { getLocalizedContent } from '@/lib/site-content'
+import { GOSHUIN_LAST_ENTRY_MINUTES } from '@/lib/visitingHours'
 import type { Locale } from '@/i18n/routing'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -159,6 +161,7 @@ export default async function GoshuinPage({
             <div className="bg-cream-alt rounded-lg p-4 border-l-4 border-gold text-sm text-gray-700 space-y-1 whitespace-pre-line">
               <p><strong>{feeNote.split('\n')[0]}</strong></p>
               <p>{feeNote.split('\n').slice(1).join('\n')}</p>
+              <p className="font-medium text-navy"><MonthHours closeBefore={GOSHUIN_LAST_ENTRY_MINUTES} /></p>
             </div>
           </section>
 

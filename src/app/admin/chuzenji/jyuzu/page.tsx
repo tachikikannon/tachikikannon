@@ -12,7 +12,7 @@ const FIELDS = [
   { key: 'jyuzu_heading_flow', label: '「体験の流れ」見出し', defaultValue: '体験の流れ', translatable: true },
   { key: 'jyuzu_heading_fees', label: '「開催日・料金」見出し', defaultValue: '開催日・料金', translatable: true },
   { key: 'jyuzu_days', label: '開催日', defaultValue: '毎日開催（法要時は中止となる場合があります）', translatable: true },
-  { key: 'jyuzu_hours_summer', label: '体験時間（4月〜10月）', defaultValue: '4月〜10月：9:00〜15:00', translatable: true },
+  { key: 'jyuzu_hours_summer', label: '体験時間（4月〜10月）', hint: '今の月に当てはまるほうが自動で先頭に大きく表示されます。', defaultValue: '4月〜10月：9:00〜15:00', translatable: true },
   { key: 'jyuzu_hours_winter', label: '体験時間（11月〜3月）', defaultValue: '11月〜3月：9:00〜14:00', translatable: true },
   { key: 'jyuzu_fee',  label: '体験料', defaultValue: '2,000円〜（使用素材により異なります）', translatable: true },
   { key: 'jyuzu_time', label: '所要時間', defaultValue: '30分〜1時間（個人差があります）', translatable: true },

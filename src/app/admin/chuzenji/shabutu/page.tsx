@@ -25,7 +25,7 @@ const FIELDS = [
   { key: 'shabutu_time', label: '所要時間', defaultValue: '約15〜20分（個人差があります）', translatable: true, defaultValueEn: 'Approx. 15–20 minutes (varies by person)' },
   { key: 'shabutu_target', label: '対象', defaultValue: 'どなたでも（絵が苦手な方も歓迎）', translatable: true },
   { key: 'shabutu_place',  label: '受付場所', defaultValue: '寺務所 体験受付窓口', translatable: true },
-  { key: 'shabutu_hours',  label: '受付時間', defaultValue: '拝観時間内（閉門1時間前まで）', translatable: true },
+  { key: 'shabutu_hours',  label: '受付時間', hint: 'この文の下に、その月の時間（例：12月は8:30〜14:30）が自動で表示されます。', defaultValue: '拝観時間内（閉門1時間前まで）', translatable: true },
   { key: 'shabutu_heading_flow', label: '「体験の流れ」見出し', defaultValue: '体験の流れ', translatable: true },
   {
     key: 'shabutu_flow', label: '体験の流れ', type: 'list' as const,

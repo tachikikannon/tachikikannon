@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { submitForm } from '@/lib/submitForm'
+import { PhoneHours } from '@/components/VisitingHours'
 
 export default function ContactForm() {
   const t = useTranslations('contact')
@@ -138,7 +139,7 @@ export default function ContactForm() {
         <div className="mt-10 p-5 bg-cream-alt rounded-xl text-sm text-gray-600">
           <p className="font-medium text-navy mb-2">{t('phoneContactTitle')}</p>
           <p>TEL：0288-55-0013</p>
-          <p className="text-xs text-gray-400 mt-1">{t('phoneHours')}</p>
+          <p className="text-xs text-gray-400 mt-1"><PhoneHours /></p>
         </div>
       </div>
     </main>

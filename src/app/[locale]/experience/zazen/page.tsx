@@ -8,6 +8,7 @@ import { Link } from '@/i18n/navigation'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import ZoomableImage from '@/components/ZoomableImage'
+import { SeasonalTimes } from '@/components/VisitingHours'
 import { getLocalizedContent } from '@/lib/site-content'
 import type { Locale } from '@/i18n/routing'
 
@@ -155,14 +156,17 @@ export default async function ZazenPage({
             <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse">
                 <tbody>
-                  {[
+                  {([
                     [t('tableFee'), g('zazen_fee')],
                     [t('tableTime'), g('zazen_time')],
                     [t('tableTarget'), g('zazen_target')],
                     [t('tableCapacity'), g('zazen_capacity')],
                     [t('tablePlace'), g('zazen_place')],
-                    [t('tableHours'), `${g('zazen_hours_peak')}\n${g('zazen_hours_winter')}`],
-                  ].map(([k, v]) => (
+                    [t('tableHours'), <SeasonalTimes key="hours" items={[
+                      { months: [3, 4, 5, 6, 7, 8, 9, 10, 11], text: g('zazen_hours_peak') },
+                      { months: [12, 1, 2], text: g('zazen_hours_winter') },
+                    ]} />],
+                  ] as [string, React.ReactNode][]).map(([k, v]) => (
                     <tr key={k} className="border border-gray-200">
                       <th className="bg-navy text-white text-left px-4 py-3 w-32 text-sm font-medium whitespace-nowrap align-top">{k}</th>
                       <td className="px-4 py-3 bg-white whitespace-pre-line">{v}</td>

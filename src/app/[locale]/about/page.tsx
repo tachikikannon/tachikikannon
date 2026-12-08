@@ -7,6 +7,7 @@ import { Link } from '@/i18n/navigation'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import ZoomableImage from '@/components/ZoomableImage'
+import { AboutHoursNow, SeasonHoursCards } from '@/components/VisitingHours'
 import { getLocalizedContent } from '@/lib/site-content'
 import type { Locale } from '@/i18n/routing'
 
@@ -78,6 +79,7 @@ export default async function AboutPage({
   const tc = await getTranslations('common')
   const content = await getContent()
   const g = (key: string) => getLocalizedContent(content, key, loc)
+  const times = { peak: g('about_hours_peak'), shoulder: g('about_hours_shoulder'), winter: g('about_hours_winter') }
 
   return (
     <>
@@ -100,13 +102,13 @@ export default async function AboutPage({
             <div className="overflow-x-auto mb-6">
               <table className="w-full text-sm border-collapse">
                 <tbody>
-                  {[
-                    [t('tableHours'), g('about_hours_note')],
+                  {([
+                    [t('tableHours'), <AboutHoursNow key="hours" times={times} note={g('about_hours_note')} />],
                     [t('tableFee'), `${t('adult')}：${g('about_fee_adult')}　${t('child')}：${g('about_fee_child')}`],
                     [t('tableGroupFee'), `${t('adult')}：${g('about_fee_group_adult')}　${t('child')}：${g('about_fee_group_child')}`],
                     [t('tableHoliday'), g('about_holiday')],
                     [t('tableParking'), g('about_parking')],
-                  ].map(([k, v]) => (
+                  ] as [string, React.ReactNode][]).map(([k, v]) => (
                     <tr key={k} className="border border-gray-200">
                       <th className="bg-navy text-white text-left px-4 py-3 w-32 text-sm font-medium whitespace-pre-line">{k}</th>
                       <td className="px-4 py-3 whitespace-pre-line bg-white">{v}</td>
@@ -115,18 +117,11 @@ export default async function AboutPage({
                 </tbody>
               </table>
             </div>
-            <div className="grid md:grid-cols-3 gap-4">
-              {[
-                { period: t('periodPeak'), time: g('about_hours_peak') },
-                { period: t('periodShoulder'), time: g('about_hours_shoulder') },
-                { period: t('periodWinter'), time: g('about_hours_winter') },
-              ].map(({ period, time }) => (
-                <div key={period} className="bg-white rounded-xl p-5 text-center shadow-sm border-t-4 border-gold">
-                  <p className="font-serif text-navy font-medium mb-2">{period}</p>
-                  <p className="text-sm text-gray-700">{time}</p>
-                </div>
-              ))}
-            </div>
+            <SeasonHoursCards items={[
+              { season: 'peak', period: t('periodPeak'), time: times.peak },
+              { season: 'shoulder', period: t('periodShoulder'), time: times.shoulder },
+              { season: 'winter', period: t('periodWinter'), time: times.winter },
+            ]} />
           </section>
 
           <div className="bg-cream-alt rounded-2xl p-6 flex flex-col sm:flex-row items-center gap-5">

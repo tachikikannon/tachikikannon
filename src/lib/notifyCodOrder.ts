@@ -3,6 +3,7 @@ import { Resend } from 'resend'
 import { sendLinePush } from '@/lib/line'
 import { sendGmail } from '@/lib/gmail'
 import { markAutoReplySent } from '@/lib/notifyStatus'
+import { phoneHoursForMail } from '@/lib/visitingHoursServer'
 import type { CodOrderItem } from '@/types'
 
 function itemsRows(items: CodOrderItem[]) {
@@ -19,6 +20,7 @@ function itemsText(items: CodOrderItem[]) {
 export async function notifyNewCodOrder(input: any): Promise<void> {
   try {
     const resend = new Resend(process.env.RESEND_API_KEY)
+    const phoneHours = await phoneHoursForMail('ja')
     const body = input
     const { id, name, name_kana, email, phone, postal_code, address, items, total_amount, shipping_fee, notes } = body
     const subtotal = (total_amount ?? 0) - (shipping_fee ?? 0)
@@ -72,7 +74,7 @@ export async function notifyNewCodOrder(input: any): Promise<void> {
               </table>
               <p style="font-size:13px;">商品代金小計：¥${subtotal.toLocaleString()}<br>送料：¥${(shipping_fee ?? 0).toLocaleString()}<br>合計：¥${(total_amount ?? 0).toLocaleString()}<br>商品お届け時に配達員へお支払いください。</p>
               <p style="font-size:13px;color:#555;margin-top:20px;">
-                お問い合わせ　TEL：0288-55-0013（受付時間：拝観時間内）
+                お問い合わせ　TEL：0288-55-0013（受付時間：${phoneHours}）
               </p>
             </div>
             <div style="background:#f5f2ec;padding:16px;text-align:center;font-size:11px;color:#999;">

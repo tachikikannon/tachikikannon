@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { calcShippingFeeByWeight, type ShippingTier } from '@/lib/shipping'
 import { submitForm } from '@/lib/submitForm'
+import { PhoneHours } from '@/components/VisitingHours'
 
 type Status = 'idle' | 'loading' | 'error'
 type ShipMode = 'same' | 'separate'
@@ -478,7 +479,7 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
         <div className="mt-8 p-5 bg-cream-alt rounded-xl text-sm text-gray-600">
           <p className="font-medium text-navy mb-1">{t('phoneApplyTitle')}</p>
           <p>TEL：<a href="tel:0288-55-0013" className="text-navy font-medium">0288-55-0013</a></p>
-          <p className="text-xs text-gray-400 mt-1">{t('phoneHours')}</p>
+          <p className="text-xs text-gray-400 mt-1"><PhoneHours /></p>
         </div>
       </div>
 

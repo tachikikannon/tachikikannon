@@ -6,7 +6,9 @@ import { getTranslations } from 'next-intl/server'
 import { Link } from '@/i18n/navigation'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
+import { FaqAnswer } from '@/components/VisitingHours'
 import { getLocalizedContent } from '@/lib/site-content'
+import { upgradeFaqHours } from '@/lib/visitingHours'
 import type { Locale } from '@/i18n/routing'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -22,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 const DEFAULT_FAQS = [
-  { q: '拝観時間を教えてください。', a: '4月〜10月は8:00〜17:00、11月と3月は9:00〜16:00、12月～２月は午前8時30分〜午後3時30分です。' },
+  { q: '拝観時間を教えてください。', a: '{拝観時間}' },
   { q: '拝観料はいくらですか？', a: '大人500円、小中学生200円です。' },
   { q: '障がい者の拝観料の免除、減免はありますか？', a: '障がい者手帳、療育手帳をお持ちであれば、ご来山の際に原本をご提示いただくことで割引になります。ご本人のみ拝観料が大人の方100円、小中学生無料でお参りいただけます。' },
   { q: '御祈願の予約は必要ですか？', a: '事前予約をお勧めしております。当日受付も可能な場合がありますが、混雑時はお断りする場合がございます。' },
@@ -34,7 +36,7 @@ const DEFAULT_FAQS = [
   { q: 'ペットは連れてはいれますか？', a: '入れます。お堂の中に入るにはキャリーバックをご持参いただき、お参りください。' },
 ]
 const DEFAULT_FAQS_EN = [
-  { q: 'What are the visiting hours?', a: '8:00 AM–5:00 PM from April to October, 9:00 AM–4:00 PM in November and March, and 8:30 AM–3:30 PM from December to February.' },
+  { q: 'What are the visiting hours?', a: '{拝観時間}' },
   { q: 'What is the admission fee?', a: '¥500 for adults, ¥200 for elementary/junior high school students.' },
   { q: 'Is there a discount or fee waiver for visitors with disabilities?', a: 'If you hold a physical disability certificate or a rehabilitation (therapeutic) certificate, please present the original at the time of your visit for a discount. The discount applies to the certificate holder only: ¥100 for adults, and free admission for elementary/junior high school students.' },
   { q: 'Is a reservation required for prayer services?', a: 'Reservations are recommended. Same-day reception may be possible, but may be declined during busy periods.' },
@@ -70,8 +72,8 @@ async function getContent() {
     let faqsEn = DEFAULT_FAQS_EN
     rows.forEach(r => {
       if (!r.value) return
-      if (r.key === 'faq_items') { try { faqs = JSON.parse(r.value) } catch {} }
-      else if (r.key === 'faq_items_en') { try { faqsEn = JSON.parse(r.value) } catch {} }
+      if (r.key === 'faq_items') { try { faqs = JSON.parse(upgradeFaqHours(r.value)) } catch {} }
+      else if (r.key === 'faq_items_en') { try { faqsEn = JSON.parse(upgradeFaqHours(r.value)) } catch {} }
       else c[r.key] = r.value
     })
     return { c, faqs, faqsEn }
@@ -109,7 +111,7 @@ export default async function FaqPage({
                     <span className="text-gold font-serif">Q.</span>{q}
                   </p>
                   <p className="text-sm text-gray-600 leading-relaxed flex gap-2">
-                    <span className="text-navy font-serif font-medium">A.</span>{a}
+                    <span className="text-navy font-serif font-medium">A.</span><span><FaqAnswer text={a} /></span>
                   </p>
                 </div>
               ))}

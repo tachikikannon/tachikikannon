@@ -3,6 +3,7 @@ import { Resend } from 'resend'
 import { sendLinePush } from '@/lib/line'
 import { sendGmail } from '@/lib/gmail'
 import { markAutoReplySent } from '@/lib/notifyStatus'
+import { phoneHoursForMail } from '@/lib/visitingHoursServer'
 
 const escapeHtml = (s: string) =>
   String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
@@ -12,6 +13,7 @@ const escapeHtml = (s: string) =>
 export async function notifyNewApplication(input: any): Promise<void> {
   try {
     const resend = new Resend(process.env.RESEND_API_KEY)
+    const phoneHours = await phoneHoursForMail('ja')
     const body = input
     const {
       id, category, name, email, phone, message, photo_ref,
@@ -105,7 +107,7 @@ export async function notifyNewApplication(input: any): Promise<void> {
                 <span style="white-space:pre-wrap;">${message}</span>
               </div>
               <p style="font-size:13px;color:#555;">
-                TEL：0288-55-0013（受付時間：拝観時間内）
+                TEL：0288-55-0013（受付時間：${phoneHours}）
               </p>
             </div>
             <div style="background:#f5f2ec;padding:16px;text-align:center;font-size:11px;color:#999;">

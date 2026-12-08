@@ -8,7 +8,9 @@ import { Link } from '@/i18n/navigation'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import ZoomableImage from '@/components/ZoomableImage'
+import { MonthHours } from '@/components/VisitingHours'
 import { getLocalizedContent } from '@/lib/site-content'
+import { SHAKYOU_LAST_ENTRY_MINUTES } from '@/lib/visitingHours'
 import type { Locale } from '@/i18n/routing'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -194,13 +196,13 @@ export default async function ShabutuPage({
             <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse">
                 <tbody>
-                  {[
+                  {([
                     [t('tableFee'), g('shabutu_fee')],
                     [t('tableTime'), g('shabutu_time')],
                     [t('tableTarget'), g('shabutu_target')],
                     [t('tablePlace'), g('shabutu_place')],
-                    [t('tableHours'), g('shabutu_hours')],
-                  ].map(([k, v]) => (
+                    [t('tableHours'), <span key="hours">{g('shabutu_hours')}<span className="block font-medium text-navy"><MonthHours closeBefore={SHAKYOU_LAST_ENTRY_MINUTES} /></span></span>],
+                  ] as [string, React.ReactNode][]).map(([k, v]) => (
                     <tr key={k} className="border border-gray-200">
                       <th className="bg-navy text-white text-left px-4 py-3 w-32 text-sm font-medium whitespace-nowrap">{k}</th>
                       <td className="px-4 py-3 bg-white">{v}</td>

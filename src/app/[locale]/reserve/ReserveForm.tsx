@@ -4,7 +4,9 @@ import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import ReservationCalendar from '@/components/ReservationCalendar'
+import { useVisitingHours } from '@/components/VisitingHoursProvider'
 import { getSeason, getTimeSlots } from '@/lib/reservationSlots'
+import { formatClock, SHAKYOU_LAST_ENTRY_MINUTES } from '@/lib/visitingHours'
 import type { ReservationType } from '@/types'
 
 const RESERVATION_TYPES: ReservationType[] = ['prayer', 'shakyou', 'shabutu', 'jyuzu', 'zazen']
@@ -17,6 +19,7 @@ export default function ReserveForm({ fees }: { fees: Record<ReservationType, st
   const locale = useLocale()
   // フリガナは日本語話者向けの慣習で、外国語話者には該当しないため日本語以外では欄自体を出さない。
   const showNameKana = locale === 'ja'
+  const { seasonHours } = useVisitingHours()
   const initialType = searchParams.get('type') ?? ''
   const initialPurpose = searchParams.get('purpose') ?? ''
 
@@ -77,9 +80,9 @@ export default function ReserveForm({ fees }: { fees: Record<ReservationType, st
       return
     }
     if ((form.type === 'shakyou' || form.type === 'shabutu') && form.time_slot === '午後') {
-      // 最終受付時刻は季節で変わる（4〜10月16:00／3・11月15:00／12〜2月14:30）
+      // 最終受付時刻は予約日の季節の閉門1時間前（4〜10月16:00／3・11月15:00／12〜2月14:30）
       const season = getSeason(Number(form.date.split('-')[1]))
-      const lastTime = season === 'peak' ? '16:00' : season === 'shoulder' ? '15:00' : '14:30'
+      const lastTime = formatClock(seasonHours[season].close - SHAKYOU_LAST_ENTRY_MINUTES, locale === 'en' ? 'en' : 'ja')
       const label = TYPES.find(ty => ty.value === form.type)?.label ?? ''
       setNoticeText(t('shakyouPmNoticeText', { type: label, time: lastTime }))
       return

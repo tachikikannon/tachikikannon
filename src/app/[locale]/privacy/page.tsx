@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server'
 import { Link } from '@/i18n/navigation'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
+import { PhoneHours } from '@/components/VisitingHours'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params
@@ -81,7 +82,7 @@ export default async function PrivacyPage() {
               <p className="font-medium">{t('contactName')}</p>
               <p>{t('contactAddress')}</p>
               <p>TEL：0288-55-0013</p>
-              <p>{t('contactHours')}</p>
+              <p><PhoneHours /></p>
             </address>
           </section>
         </div>

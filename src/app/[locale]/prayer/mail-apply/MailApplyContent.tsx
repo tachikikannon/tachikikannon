@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
+import { PhoneHours } from '@/components/VisitingHours'
 
 const EC_SITE_URL = 'https://chuzenji.official.ec/'
 const CASH_MAIL_FORM_URL = '/images/chuzenji/events/shogatsu/' + encodeURIComponent('護摩申込書.pdf')
@@ -84,7 +85,7 @@ export default function MailApplyContent({ fees }: { fees: Fee[] }) {
         <div className="p-5 bg-cream-alt rounded-xl text-sm text-gray-600">
           <p className="font-medium text-navy mb-1">{t('phoneNote')}</p>
           <p>TEL：<a href="tel:0288-55-0013" className="text-navy font-medium">0288-55-0013</a></p>
-          <p className="text-xs text-gray-400 mt-1">{t('phoneHours')}</p>
+          <p className="text-xs text-gray-400 mt-1"><PhoneHours /></p>
         </div>
 
         <Link href="/prayer"

@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
 import { normalizeStaleList } from '@/lib/site-content'
+import { upgradeFaqHours } from '@/lib/visitingHours'
 import ListEditor, { type ListField } from '@/components/admin/ListEditor'
 
 type TextField = { key: string; label: string; hint?: string; multiline?: boolean; defaultValue?: string; type?: 'text'; translatable?: boolean }
@@ -172,7 +173,7 @@ const SECTIONS: Section[] = [
       { key: 'about_fee_group_adult', label: '大人 団体料金（20名様以上）', defaultValue: '450円', translatable: true },
       { key: 'about_fee_group_child', label: '子供 団体料金（20名様以上）', defaultValue: '180円', translatable: true },
       { key: 'about_parking', label: '駐車場', multiline: true, defaultValue: '無料駐車場有（予約不可）\n※満車の時はお近くに有料駐車場をご利用ください。', translatable: true },
-      { key: 'about_hours_peak',     label: '4月〜10月 拝観時間', defaultValue: '午前8時〜午後5時', translatable: true },
+      { key: 'about_hours_peak',     label: '4月〜10月 拝観時間', hint: 'この時間に合わせて、お問い合わせの受付時間・御朱印・写経/写仏・よくある質問・自動返信メールも月ごとに自動で切り替わります。「午前8時〜午後5時」または「8:00〜17:00」の形で入力してください。', defaultValue: '午前8時〜午後5時', translatable: true },
       { key: 'about_hours_shoulder', label: '11月・3月 拝観時間', defaultValue: '午前8時〜午後4時', translatable: true },
       { key: 'about_hours_winter',   label: '12月〜2月 拝観時間', defaultValue: '午前8時30分〜午後3時30分', translatable: true },
       { key: 'about_grounds_teaser_title', label: '「境内のご案内」誘導カード見出し', defaultValue: '境内のご案内', translatable: true },
@@ -324,7 +325,7 @@ const SECTIONS: Section[] = [
           { title: 'Tachiki Daihiden' }, { title: 'Goeika' }, { title: 'Hashiri Daikokuten' }, { title: 'Kongokaku' },
         ]),
       },
-      { key: 'goshuin_fee_note', label: '御朱印代・受付時間の案内', multiline: true, defaultValue: '御朱印代：各500円　／　書き入れ・書き置きともに同じ金額です。\n受付時間は拝観時間に準じます（閉門30分前に終了）。', translatable: true },
+      { key: 'goshuin_fee_note', label: '御朱印代・受付時間の案内', hint: 'この文の下に、その月の受付時間（閉門30分前まで）が自動で表示されます。', multiline: true, defaultValue: '御朱印代：各500円　／　書き入れ・書き置きともに同じ金額です。\n受付時間は拝観時間に準じます（閉門30分前に終了）。', translatable: true },
       { key: 'goshuin_heading_special', label: '「特別御朱印」見出し', defaultValue: '写経・写仏体験 特別御朱印', translatable: true },
       { key: 'goshuin_special_intro', label: '特別御朱印 説明文', defaultValue: '写経・写仏体験とセットでお受けいただける特別な御朱印です。', translatable: true },
       { key: 'goshuin_special_price', label: '特別御朱印 価格表示', defaultValue: '体験料込み 各1,000円', translatable: true },
@@ -410,7 +411,7 @@ const SECTIONS: Section[] = [
       { key: 'shakyou_time', label: '所要時間', defaultValue: '約15分', translatable: true },
       { key: 'shakyou_target', label: '対象', defaultValue: '小学生以上', translatable: true, defaultValueEn: 'Elementary school age and up' },
       { key: 'shakyou_place',  label: '受付場所', defaultValue: '寺務所 体験受付窓口', translatable: true },
-      { key: 'shakyou_hours',  label: '受付時間', defaultValue: '拝観時間内（閉門1時間前まで）', translatable: true },
+      { key: 'shakyou_hours',  label: '受付時間', hint: 'この文の下に、その月の時間（例：12月は8:30〜14:30）が自動で表示されます。', defaultValue: '拝観時間内（閉門1時間前まで）', translatable: true },
       { key: 'shakyou_goshuin_note', label: '特別御朱印 補足（体験内容の下に表示）', defaultValue: '※特別御朱印は体験料に含まれています。別途購入はできません。', translatable: true },
       { key: 'shakyou_heading_items', label: '「持ち物・服装」見出し', defaultValue: '持ち物・服装', translatable: true },
       {
@@ -457,7 +458,7 @@ const SECTIONS: Section[] = [
       { key: 'shabutu_time', label: '所要時間', defaultValue: '約15〜20分（個人差があります）', translatable: true, defaultValueEn: 'Approx. 15–20 minutes (varies by person)' },
       { key: 'shabutu_target', label: '対象', defaultValue: 'どなたでも（絵が苦手な方も歓迎）', translatable: true },
       { key: 'shabutu_place',  label: '受付場所', defaultValue: '寺務所 体験受付窓口', translatable: true },
-      { key: 'shabutu_hours',  label: '受付時間', defaultValue: '拝観時間内（閉門1時間前まで）', translatable: true },
+      { key: 'shabutu_hours',  label: '受付時間', hint: 'この文の下に、その月の時間（例：12月は8:30〜14:30）が自動で表示されます。', defaultValue: '拝観時間内（閉門1時間前まで）', translatable: true },
       { key: 'shabutu_heading_flow', label: '「体験の流れ」見出し', defaultValue: '体験の流れ', translatable: true },
       {
         key: 'shabutu_flow', label: '体験の流れ', type: 'list',
@@ -506,7 +507,7 @@ const SECTIONS: Section[] = [
       { key: 'zazen_time', label: '所要時間', defaultValue: '30~40分', translatable: true, defaultValueEn: '30~40 minutes' },
       { key: 'zazen_target', label: '対象', defaultValue: '小学生以上（小学生は保護者同伴）', translatable: true },
       { key: 'zazen_place',  label: '受付場所', defaultValue: '本堂 体験受付窓口', translatable: true, defaultValueEn: 'Main Hall Experience Counter' },
-      { key: 'zazen_hours_peak', label: '受付時間（3月〜11月）', defaultValue: '3月〜11月：13:00〜14:00', translatable: true, defaultValueEn: 'March–November: 1:00 PM–2:00 PM' },
+      { key: 'zazen_hours_peak', label: '受付時間（3月〜11月）', hint: '今の月に当てはまるほうが自動で先頭に大きく表示されます。', defaultValue: '3月〜11月：13:00〜14:00', translatable: true, defaultValueEn: 'March–November: 1:00 PM–2:00 PM' },
       { key: 'zazen_hours_winter', label: '受付時間（12月〜2月）', defaultValue: '12月〜2月：13:00', translatable: true, defaultValueEn: 'December–February: 1:00 PM' },
       { key: 'zazen_heading_flow', label: '「体験の流れ」見出し', defaultValue: '体験の流れ', translatable: true },
       {
@@ -558,7 +559,7 @@ const SECTIONS: Section[] = [
       { key: 'jyuzu_heading_flow', label: '「体験の流れ」見出し', defaultValue: '体験の流れ', translatable: true },
       { key: 'jyuzu_heading_fees', label: '「開催日・料金」見出し', defaultValue: '開催日・料金', translatable: true },
       { key: 'jyuzu_days', label: '開催日', defaultValue: '毎日開催（法要時は中止となる場合があります）', translatable: true },
-      { key: 'jyuzu_hours_summer', label: '体験時間（4月〜10月）', defaultValue: '4月〜10月：9:00〜15:00', translatable: true },
+      { key: 'jyuzu_hours_summer', label: '体験時間（4月〜10月）', hint: '今の月に当てはまるほうが自動で先頭に大きく表示されます。', defaultValue: '4月〜10月：9:00〜15:00', translatable: true },
       { key: 'jyuzu_hours_winter', label: '体験時間（11月〜3月）', defaultValue: '11月〜3月：9:00〜14:00', translatable: true },
       { key: 'jyuzu_fee',  label: '体験料', defaultValue: '2,000円〜（使用素材により異なります）', translatable: true },
       { key: 'jyuzu_time', label: '所要時間', defaultValue: '30分〜1時間（個人差があります）', translatable: true },
@@ -1032,10 +1033,10 @@ const SECTIONS: Section[] = [
     fields: [
       { key: 'faq_subtitle', label: '見出し（英字サブタイトル）', defaultValue: 'FAQ' },
       {
-        key: 'faq_items', label: 'FAQ一覧', type: 'list',
+        key: 'faq_items', label: 'FAQ一覧（回答に {拝観時間} と書くと、その月の拝観時間の案内文が自動で入ります）', type: 'list',
         listFields: [{ key: 'q', label: '質問', multiline: true }, { key: 'a', label: '回答', multiline: true }],
         defaultValue: J([
-          { q: '拝観時間を教えてください。', a: '4月〜10月は8:00〜17:00、11月と3月は9:00〜16:00、12月～２月は午前8時30分〜午後3時30分です。' },
+          { q: '拝観時間を教えてください。', a: '{拝観時間}' },
           { q: '拝観料はいくらですか？', a: '大人500円、小中学生200円です。' },
           { q: '障がい者の拝観料の免除、減免はありますか？', a: '障がい者手帳、療育手帳をお持ちであれば、ご来山の際に原本をご提示いただくことで割引になります。ご本人のみ拝観料が大人の方100円、小中学生無料でお参りいただけます。' },
           { q: '御祈願の予約は必要ですか？', a: '事前予約をお勧めしております。当日受付も可能な場合がありますが、混雑時はお断りする場合がございます。' },
@@ -1048,7 +1049,7 @@ const SECTIONS: Section[] = [
         ]),
         translatable: true,
         defaultValueEn: J([
-          { q: 'What are the visiting hours?', a: '8:00 AM–5:00 PM from April to October, 9:00 AM–4:00 PM in November and March, and 8:30 AM–3:30 PM from December to February.' },
+          { q: 'What are the visiting hours?', a: '{拝観時間}' },
           { q: 'What is the admission fee?', a: '¥500 for adults, ¥200 for elementary/junior high school students and younger.' },
           { q: 'Is there a discount or fee waiver for visitors with disabilities?', a: 'If you hold a physical disability certificate or a rehabilitation (therapeutic) certificate, please present the original at the time of your visit for a discount. The discount applies to the certificate holder only: ¥100 for adults, and free admission for elementary/junior high school students and younger.' },
           { q: 'Is a reservation required for prayer services?', a: 'Reservations are recommended. Same-day reception may be possible, but may be declined during busy periods.' },
@@ -1080,6 +1081,7 @@ export default function PagesEditor() {
     supabase.from('site_content').select('key,value').then(({ data }) => {
       const map: Record<string, string> = { ...defaults }
       data?.forEach(row => { if (row.value) map[row.key] = row.value })
+      for (const k of ['faq_items', 'faq_items_en']) if (map[k]) map[k] = upgradeFaqHours(map[k])
       SECTIONS.forEach(({ fields }) => fields.forEach(f => {
         if (f.type === 'list' && f.requireItemKey) {
           map[f.key] = normalizeStaleList(map[f.key] ?? f.defaultValue, f.defaultValue, f.requireItemKey)
@@ -1117,6 +1119,7 @@ export default function PagesEditor() {
               {fields.map((field) => (
                 <div key={field.key}>
                   <label className="admin-label">{field.label}</label>
+                  {'hint' in field && field.hint && <p className="text-xs text-gray-400 mb-2">{field.hint}</p>}
                   {field.type === 'list' ? (
                     <ListEditor
                       value={values[field.key] ?? field.defaultValue}

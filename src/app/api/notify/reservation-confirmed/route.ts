@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { sendGmail } from '@/lib/gmail'
+import { phoneHoursForMail } from '@/lib/visitingHoursServer'
 
 const TYPE_LABELS: Record<string, string> = {
   prayer:  '護摩祈願',
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
     const body = await req.json()
     const { name, email, type, date, time_slot, party_size, locale } = body
     const isEnglish = locale === 'en'
+    const phoneHours = await phoneHoursForMail(isEnglish ? 'en' : 'ja')
 
     const typeLabel = TYPE_LABELS[type] ?? type
     const typeLabelEn = TYPE_LABELS_EN[type] ?? type
@@ -51,7 +53,7 @@ export async function POST(req: Request) {
             <p style="font-size:13px;color:#555;">
               Contact:<br>
               Chuzenji Tachikikannon, Nikkosan<br>
-              TEL: +81-288-55-0013 (during visiting hours)
+              TEL: +81-288-55-0013 (${phoneHours})
             </p>
           </div>
           <div style="background:#f5f2ec;padding:16px;text-align:center;font-size:11px;color:#999;">
@@ -78,7 +80,7 @@ export async function POST(req: Request) {
             <p style="font-size:13px;color:#555;">
               お問い合わせ：<br>
               日光山中禅寺 立木観音<br>
-              TEL：0288-55-0013（受付時間：拝観時間内）
+              TEL：0288-55-0013（受付時間：${phoneHours}）
             </p>
           </div>
           <div style="background:#f5f2ec;padding:16px;text-align:center;font-size:11px;color:#999;">

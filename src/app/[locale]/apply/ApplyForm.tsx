@@ -1,12 +1,16 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import Image from '@/components/SafeImage'
 import { Link } from '@/i18n/navigation'
 import { createClient } from '@/lib/supabase'
 import { APPLICATION_CATEGORIES, MEDIA_CATEGORIES, INTERVIEW_FORMATS, TIME_SLOTS, type Media } from '@/types'
 import { submitForm } from '@/lib/submitForm'
+import { getSeason } from '@/lib/reservationSlots'
+import { formatClock, monthLabel } from '@/lib/visitingHours'
+import { PhoneHours } from '@/components/VisitingHours'
+import { useVisitingHours } from '@/components/VisitingHoursProvider'
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 
@@ -83,6 +87,13 @@ export default function ApplyForm() {
   // 諸堂使用申請で「個人撮影（メディア以外）」にチェックした場合はメディア情報を省略し、
   // 使用目的を「申請内容の詳細」に書いてもらう。DB列は増やさず media_categories に「個人撮影」を入れて記録する
   const isPersonalShoot = isVenueRental && personalShoot
+  // 使用料の表の参拝時間は、第1希望日が入力されていればその月、未入力なら今の月の時間で表示する
+  const lang = useLocale() === 'en' ? 'en' : 'ja'
+  const { month: currentMonth, seasonHours } = useVisitingHours()
+  const feeMonth = Number(form.preferred_date_1.split('-')[1]) || currentMonth
+  const feeHours = seasonHours[getSeason(feeMonth)]
+  const feeOpen = formatClock(feeHours.open, lang)
+  const feeClose = formatClock(feeHours.close, lang)
   const needsMediaInfo = isTvMagazine || (isVenueRental && !isPersonalShoot)
 
   useEffect(() => {
@@ -374,10 +385,10 @@ export default function ApplyForm() {
             {isVenueRental && (
               <div className="space-y-5 border-t border-gray-200 pt-6">
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-700 space-y-1">
-                  <p className="font-medium text-amber-800 mb-1">{t('filmingFeeHeading')}</p>
-                  <p>{t('filmingFeeMorning')}</p>
-                  <p>{t('filmingFeeAfternoon')}</p>
-                  <p>{t('filmingFeeFullDay')}</p>
+                  <p className="font-medium text-amber-800 mb-1">{t('filmingFeeHeading', { month: monthLabel(feeMonth, lang) })}</p>
+                  <p>{t('filmingFeeMorning', { open: feeOpen })}</p>
+                  <p>{t('filmingFeeAfternoon', { close: feeClose })}</p>
+                  <p>{t('filmingFeeFullDay', { open: feeOpen, close: feeClose })}</p>
                   <p>{t('filmingFeeOutside')}</p>
                   <p className="pt-1">{t('filmingFeeExclusiveNote')}</p>
                 </div>
@@ -541,7 +552,7 @@ export default function ApplyForm() {
         <div className="mt-10 p-5 bg-cream-alt rounded-xl text-sm text-gray-600">
           <p className="font-medium text-navy mb-2">{t('phoneContactTitle')}</p>
           <p>TEL：0288-55-0013</p>
-          <p className="text-xs text-gray-400 mt-1">{t('phoneHours')}</p>
+          <p className="text-xs text-gray-400 mt-1"><PhoneHours /></p>
         </div>
       </div>
     </main>

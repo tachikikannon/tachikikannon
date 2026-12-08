@@ -5,6 +5,7 @@ import { Link } from '@/i18n/navigation'
 import { getLocalizedContent } from '@/lib/site-content'
 import type { Locale } from '@/i18n/routing'
 import { submitForm } from '@/lib/submitForm'
+import { PhoneHours } from '@/components/VisitingHours'
 
 type Status = 'idle' | 'loading' | 'error'
 type Participate = 'yes' | 'no'
@@ -529,7 +530,7 @@ export default function FunazentoApplyForm({ content }: { content: Record<string
         <div className="mt-8 p-5 bg-cream-alt rounded-xl text-sm text-gray-600">
           <p className="font-medium text-navy mb-1">{t('phoneApplyTitle')}</p>
           <p>TEL：<a href="tel:0288-55-0013" className="text-navy font-medium">0288-55-0013</a></p>
-          <p className="text-xs text-gray-400 mt-1">{t('phoneHours')}</p>
+          <p className="text-xs text-gray-400 mt-1"><PhoneHours /></p>
         </div>
       </div>
     </main>
