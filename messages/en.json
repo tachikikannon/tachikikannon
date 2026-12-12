@@ -195,7 +195,32 @@
     "lateNoticeText": "If you will be late for your start time, please call Chuzenji Tachiki Kannon directly.",
     "zazenNoticeText": "Please note that payment at reception is cash only.",
     "autoCancelNoticeText": "Please note that if you arrive more than 30 minutes after your reservation time without contacting us, your reservation will be automatically canceled.",
-    "confirmSubmitText": "Your reservation will be submitted with these details. Is that OK?"
+    "confirmSubmitText": "Your reservation will be submitted with these details. Is that OK?",
+    "repHeading": "Representative",
+    "repNote": "We will contact this person regarding the reservation.",
+    "postalLabel": "Postal code",
+    "addressLabel": "Address",
+    "ofudaLabel": "Ofuda",
+    "ofudaNote": "The prayer fee is the price of the ofuda tablet.",
+    "wishesLabel": "Prayer wishes",
+    "wish1Label": "Prayer wish (1st)",
+    "wish2Label": "Prayer wish (2nd, optional)",
+    "selectPlaceholder": "Please select",
+    "wishNone": "None",
+    "applicantSectionHeading": "Additional applicants (others receiving an ofuda)",
+    "applicantSectionNote": "Press \"+ Add applicant\" for each additional person receiving an ofuda.",
+    "applicantHeading": "Applicant",
+    "applicantRemove": "Remove",
+    "applicantSameAddress": "Use the representative's address",
+    "applicantAdd": "+ Add applicant",
+    "applicantMax": "Up to {max} applicants",
+    "attendOnlyLabel": "Attending without an ofuda",
+    "attendOnlyShort": "Attending only (no ofuda)",
+    "attendOnlyNote": "Number of people attending with the representative who will not receive an ofuda.",
+    "summaryHeading": "Summary",
+    "totalPeopleLabel": "Total attendees",
+    "totalFeeLabel": "Ofuda / prayer fee",
+    "totalFeeSum": "Total prayer fee"
   },
   "reservationCalendar": {
     "receptionHours": "Reception hours in {month}: {hours}",
@@ -213,7 +238,15 @@
     "sameDayPhoneNotice": "For same-day reservations, please contact Chuzenji Tachiki Kannon directly.",
     "phoneNumberLabel": "Phone:",
     "ok": "OK",
-    "days": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    "days": [
+      "Sun",
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat"
+    ]
   },
   "apply": {
     "title": "Requests & Applications",

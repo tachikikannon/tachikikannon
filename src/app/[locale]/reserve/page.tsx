@@ -86,7 +86,7 @@ export default async function ReservePage({
     <>
       <Header />
       <Suspense fallback={null}>
-        <ReserveForm fees={fees} />
+        <ReserveForm fees={fees} prayerFees={prayerFees} />
       </Suspense>
       <Footer />
     </>

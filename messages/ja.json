@@ -195,7 +195,32 @@
     "lateNoticeText": "開始時間に遅れる場合は中禅寺立木観音に直接お電話ください。",
     "zazenNoticeText": "受付は現金のみですので、ご注意ください。",
     "autoCancelNoticeText": "ご連絡なく予約時間を30分過ぎた場合は、自動キャンセルになりますので、予めご了承ください。",
-    "confirmSubmitText": "この内容で予約を送信します。よろしいですか？"
+    "confirmSubmitText": "この内容で予約を送信します。よろしいですか？",
+    "repHeading": "代表者様",
+    "repNote": "ご連絡はこちらの方にさせていただきます。",
+    "postalLabel": "郵便番号",
+    "addressLabel": "ご住所",
+    "ofudaLabel": "お札",
+    "ofudaNote": "御祈願料はお札の料金となります。",
+    "wishesLabel": "お願い事",
+    "wish1Label": "お願い事（1つめ）",
+    "wish2Label": "お願い事（2つめ・任意）",
+    "selectPlaceholder": "選択してください",
+    "wishNone": "選択しない",
+    "applicantSectionHeading": "申込者（代表者様以外でお札をお受けになる方）",
+    "applicantSectionNote": "お札をお受けになる方ごとに「＋ 申込者を追加」を押してご入力ください。",
+    "applicantHeading": "申込者",
+    "applicantRemove": "削除",
+    "applicantSameAddress": "代表者様と同じ住所を入れる",
+    "applicantAdd": "＋ 申込者を追加",
+    "applicantMax": "申込者は{max}名までです",
+    "attendOnlyLabel": "お札なしで参列のみの方",
+    "attendOnlyShort": "参列のみ（お札なし）",
+    "attendOnlyNote": "代表者様とご一緒に参列される、お札をお受けにならない方の人数です。",
+    "summaryHeading": "お申込み内容の集計",
+    "totalPeopleLabel": "ご参列の合計",
+    "totalFeeLabel": "お札・御祈願料",
+    "totalFeeSum": "御祈願料 合計"
   },
   "reservationCalendar": {
     "receptionHours": "{month}の受付時間：{hours}",
@@ -213,7 +238,15 @@
     "sameDayPhoneNotice": "当日予約は、中禅寺立木観音に直接お問い合わせください。",
     "phoneNumberLabel": "電話番号",
     "ok": "はい",
-    "days": ["日", "月", "火", "水", "木", "金", "土"]
+    "days": [
+      "日",
+      "月",
+      "火",
+      "水",
+      "木",
+      "金",
+      "土"
+    ]
   },
   "apply": {
     "title": "各種申請のお問い合わせ",
