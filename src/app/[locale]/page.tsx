@@ -366,8 +366,8 @@ export default async function HomePage({
               ].map(({ img, href }, i, arr) => (
                 <a key={href} href={href}
                   className={`relative h-56 sm:h-64 rounded-lg overflow-hidden shadow-sm group block ${i === arr.length - 1 ? 'col-span-2 sm:col-span-1' : ''}`}>
-                  <Image src={img} alt={aboutCards[i]?.label ?? ''} fill sizes="(min-width: 1024px) 200px, (min-width: 640px) 33vw, 50vw" className="object-cover group-hover:scale-105 transition-transform duration-300" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-navy/85 via-navy/15 to-transparent" />
+                  <Image src={img} alt={aboutCards[i]?.label ?? ''} fill sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 75vw" className="object-cover brightness-[1.15] saturate-[1.05] group-hover:scale-105 transition-transform duration-300" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-navy/75 via-navy/0 via-40% to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-3">
                     <p className="font-serif text-white font-medium text-sm leading-snug min-h-[2.6em] flex items-end group-hover:text-gold transition-colors">{aboutCards[i]?.label}</p>
                     <p className="text-[11px] text-white/70 mt-0.5">{aboutCards[i]?.desc}</p>
