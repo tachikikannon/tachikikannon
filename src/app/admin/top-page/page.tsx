@@ -10,9 +10,25 @@ const J = (v: unknown) => JSON.stringify(v)
 type TextField = { key: string; label: string; hint?: string; multiline?: boolean; defaultValue?: string; type?: 'text'; translatable?: boolean }
 type ListFieldDef = { key: string; label: string; type: 'list'; listFields: ListField[]; defaultValue: string; translatable?: boolean; defaultValueEn?: string; padToDefault?: boolean }
 type MediaField = { key: string; label: string; type: 'image' | 'video'; hint?: string; defaultValue?: string }
-type Field = TextField | ListFieldDef | MediaField
+type SelectField = { key: string; label: string; type: 'select'; options: { value: string; label: string }[]; hint?: string; defaultValue?: string }
+type Field = TextField | ListFieldDef | MediaField | SelectField
 
 const FIELDS: { section: string; fields: Field[] }[] = [
+  {
+    section: '大黒天護摩ヒーロー（期間限定）',
+    fields: [
+      {
+        key: 'goma_hero_mode', label: 'トップの表示', type: 'select',
+        hint: '「表示する」を選んで保存すると、トップのヒーローが大黒天護摩祈願の案内に切り替わります（1分ほどで反映）。期間が終わったら「表示しない」に戻してください。背景の炎の動画は「背景の動画1」を使います。',
+        defaultValue: 'off',
+        options: [
+          { value: 'off', label: '表示しない（通常のヒーロー）' },
+          { value: 'ganjitsu', label: '表示する：元旦特別護摩（申込ボタン→正月元旦特別護摩の申込フォーム、背景は冬の男体山）' },
+          { value: 'normal', label: '表示する：波之利大黒天護摩（申込ボタン→御祈願の予約フォーム、背景は紅葉の立木観音）' },
+        ],
+      },
+    ],
+  },
   {
     section: 'ヒーローセクション',
     fields: [
@@ -283,7 +299,22 @@ export default function TopPageEditor() {
                 <div key={field.key}>
                   <label className="admin-label">{field.label}</label>
                   {'hint' in field && field.hint && <p className="text-xs text-gray-400 mb-1">{field.hint}</p>}
-                  {field.type === 'list' ? (
+                  {field.type === 'select' ? (
+                    <div className="space-y-2">
+                      {field.options.map(opt => (
+                        <label key={opt.value} className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
+                          <input
+                            type="radio"
+                            name={field.key}
+                            className="mt-1"
+                            checked={(values[field.key] || field.defaultValue) === opt.value}
+                            onChange={() => setValues(v => ({ ...v, [field.key]: opt.value }))}
+                          />
+                          <span>{opt.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  ) : field.type === 'list' ? (
                     <ListEditor
                       value={values[field.key] ?? field.defaultValue}
                       fields={field.listFields}

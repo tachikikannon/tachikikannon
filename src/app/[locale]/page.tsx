@@ -12,6 +12,7 @@ import EventBanners from '@/components/EventBanners'
 import YouTubeAutoplay from '@/components/YouTubeAutoplay'
 import HeroReveal from '@/components/HeroReveal'
 import HeroMediaCycle from '@/components/HeroMediaCycle'
+import GomaHero from '@/components/GomaHero'
 import { ChuzenjiStructuredData } from '@/components/StructuredData'
 import { createPublicSupabaseClient } from '@/lib/supabase-server'
 import { getLocalizedContent, pickLocalized } from '@/lib/site-content'
@@ -204,6 +205,10 @@ export default async function HomePage({
   const heroBgVideo = content['hero_bg_video']
   const heroBgVideo2 = content['hero_bg_video_2']
   const heroBgVideo3 = content['hero_bg_video_3']
+  // 管理画面「トップページ編集」の「大黒天護摩ヒーロー（期間限定）」で切り替え。
+  // off（または未設定）のときは通常のヒーローを表示する
+  const gomaHeroMode = content['goma_hero_mode']
+  const showGomaHero = gomaHeroMode === 'ganjitsu' || gomaHeroMode === 'normal'
   const accessAddress = getLocalizedContent(content, 'access_address', loc)
   const accessCar = getLocalizedContent(content, 'access_car', loc)
   const accessBus = getLocalizedContent(content, 'access_bus', loc)
@@ -249,6 +254,9 @@ export default async function HomePage({
       <Header />
       <main>
         {/* ヒーロー */}
+        {showGomaHero ? (
+          <GomaHero mode={gomaHeroMode as 'ganjitsu' | 'normal'} locale={loc} videoSrc={heroBgVideo || undefined} />
+        ) : (
         <HeroReveal
           className="min-h-[100svh]"
           bottomLiftPx={60}
@@ -276,6 +284,7 @@ export default async function HomePage({
             <Link href="/#access" className="btn-outline bg-white/15 backdrop-blur-sm">{t('ctaAccess')}</Link>
           </div>
         </HeroReveal>
+        )}
 
         {/* SNSバナー */}
         <section className="bg-navy py-6">
