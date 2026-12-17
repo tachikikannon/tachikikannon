@@ -115,20 +115,20 @@ export default function GomaHero({ mode, locale, videoSrc = '/videos/chuzenji/he
       {/* 文字を読みやすくするための暗い重ね */}
       <div className="absolute inset-0 bg-[rgba(10,8,8,0.5)] pointer-events-none" />
 
-      <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-[1440px] flex-col justify-end px-6 pb-14 pt-[340px] md:px-16 md:pt-[400px] lg:px-24 lg:pb-28 lg:pt-[300px]">
+      <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-[1440px] flex-col justify-end px-6 pb-14 pt-[330px] md:px-16 md:pt-[460px] lg:px-24 lg:pb-28 lg:pt-[300px]">
         {/* 受付中の表示 */}
-        <p className="absolute left-6 top-[88px] border border-gold bg-[rgba(14,11,9,0.6)] px-3 py-1.5 text-xs tracking-[0.1em] text-[#e2c27e] md:left-16 lg:left-24 lg:top-[128px] lg:px-5 lg:py-2.5 lg:text-[15px]">
+        <p className="absolute left-6 top-[96px] border border-gold bg-[rgba(14,11,9,0.6)] px-3 py-1.5 text-xs tracking-[0.1em] text-[#e2c27e] md:left-16 lg:left-24 lg:top-[128px] lg:px-5 lg:py-2.5 lg:text-[15px]">
           {t.badge[mode]}
         </p>
 
         {/* 縦書きタイトル（日本語のみ） */}
         {isJa && (
-          <div className="absolute right-6 top-[88px] flex flex-row-reverse gap-3.5 md:right-16 lg:right-28 lg:top-[136px] lg:gap-7"
-            style={{ writingMode: 'vertical-rl' }}>
-            <h1 className="m-0 whitespace-nowrap font-serif text-[32px] font-bold leading-[1.2] tracking-[0.08em] text-[#e9cd8c] md:text-[44px] lg:text-[60px] lg:tracking-[0.1em]">
+          // 縦書きは各要素に指定する（親のflexに指定すると、並びまで縦方向になってしまうため）
+          <div className="absolute right-6 top-[96px] flex flex-row-reverse items-start gap-3.5 md:right-16 lg:right-28 lg:top-[136px] lg:gap-7">
+            <h1 style={{ writingMode: 'vertical-rl' }} className="m-0 whitespace-nowrap font-serif text-[32px] font-bold leading-[1.2] tracking-[0.08em] text-[#e9cd8c] md:text-[44px] lg:text-[60px] lg:tracking-[0.1em]">
               {t.title1}<br />{t.title2}
             </h1>
-            <p className="m-0 pt-12 font-serif text-[13px] leading-[1.6] tracking-[0.12em] md:text-base lg:pt-24 lg:text-xl lg:tracking-[0.15em]">
+            <p style={{ writingMode: 'vertical-rl' }} className="m-0 hidden font-serif leading-[1.6] tracking-[0.12em] md:block md:text-base lg:pt-24 lg:text-xl lg:tracking-[0.15em]">
               {t.sub}
             </p>
           </div>
@@ -142,6 +142,7 @@ export default function GomaHero({ mode, locale, videoSrc = '/videos/chuzenji/he
               <p className="mt-2 font-serif text-sm lg:text-lg">{t.sub}</p>
             </div>
           )}
+          {isJa && <p className="m-0 font-serif text-[13px] tracking-[0.12em] text-[#e2c27e] md:hidden">{t.sub}</p>}
           <h2 className="m-0 font-serif text-[26px] font-bold leading-[1.4] text-white lg:text-[42px] lg:tracking-[0.04em]">
             {t.lead}
           </h2>
