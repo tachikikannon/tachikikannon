@@ -31,7 +31,8 @@ const TEXT = {
     sub: '福徳を授かり、諸願成就を祈る密教の秘法',
     lead: 'ここ中禅寺でしか、授かれない祈り。',
     body1: '栃木県内でも数少ない、大黒天の護摩祈願。',
-    body2: '中禅寺湖の波の上に現れた秘仏・波之利大黒天の御宝前で、新しい一年の福徳を祈念いたします。',
+    body2: '中禅寺湖の波の上に現れた秘仏・波之利大黒天の御宝前で、',
+    body3: '新しい一年の福徳を祈念いたします。',
     benefits: ['商売繁盛', '開運招福', '厄除開運', '家内安全'],
     cta: { ganjitsu: '元旦特別護摩を申し込む', normal: '波之利大黒天護摩を申し込む' },
     about: '大黒天護摩について',
@@ -45,7 +46,8 @@ const TEXT = {
     sub: 'An esoteric Buddhist rite for blessings and the fulfillment of wishes',
     lead: 'A prayer you can receive only here at Chuzenji.',
     body1: 'A Daikokuten goma fire rite, rare even in Tochigi.',
-    body2: 'Before the hidden Buddha Hashiri Daikokuten, who appeared on the waves of Lake Chuzenji, we pray for good fortune in the year ahead.',
+    body2: 'Before the hidden Buddha Hashiri Daikokuten, who appeared on the waves of Lake Chuzenji, ',
+    body3: 'we pray for good fortune in the year ahead.',
     benefits: ['Business prosperity', 'Good fortune', 'Protection from misfortune', 'Family safety'],
     cta: { ganjitsu: "Apply for the New Year's Day Goma", normal: 'Apply for the Daikokuten Goma' },
     about: 'About the Goma Prayer',
@@ -147,7 +149,7 @@ export default function GomaHero({ mode, locale, videoSrc = '/videos/chuzenji/he
             {t.lead}
           </h2>
           <p className="m-0 text-sm leading-[1.8] text-[#ede4d3] lg:text-lg lg:leading-[1.9]">
-            {t.body1}<br className="hidden lg:block" />{t.body2}
+            {t.body1}<br className="hidden lg:block" />{t.body2}{isJa && <br className="hidden lg:block" />}{t.body3}
           </p>
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0 lg:gap-3">
             {t.benefits.map(b => (
