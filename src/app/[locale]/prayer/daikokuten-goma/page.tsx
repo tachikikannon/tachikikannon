@@ -159,11 +159,19 @@ export default async function DaikokutenGomaPage({ params }: { params: Promise<{
           <section>
             <SectionHeading>{g('dgoma_benefits_heading')}</SectionHeading>
             <p className="text-gray-700 leading-loose mb-6">{g('dgoma_benefits_lead')}</p>
-            <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <ul className={`grid grid-cols-2 gap-3 ${benefits.filter(b => b.label).length % 3 === 0 && benefits.filter(b => b.label).length % 4 !== 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-4'}`}>
               {benefits.filter(b => b.label).map((b, i) => (
                 <li key={i} className="bg-white border border-gold/50 rounded-lg py-4 px-2 text-center font-serif text-navy tracking-wider shadow-sm">{b.label}</li>
               ))}
             </ul>
+            {lines(g('dgoma_ashidome')).length > 0 && (
+              <div className="mt-8 rounded-xl p-6 shadow-sm bg-navy text-white border border-gold/40">
+                <h3 className="font-serif text-lg text-[#e9cd8c] mb-3">{g('dgoma_ashidome_heading')}</h3>
+                <div className="space-y-3 text-white/85 leading-loose">
+                  <Paragraphs text={g('dgoma_ashidome')} />
+                </div>
+              </div>
+            )}
             <div className="mt-8 bg-white rounded-xl p-6 shadow-sm">
               <h3 className="font-serif text-lg text-navy mb-3">{g('dgoma_zoyaku_heading')}</h3>
               <div className="space-y-3 text-gray-700 leading-loose">

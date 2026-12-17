@@ -106,10 +106,25 @@ export const DGOMA_FIELDS: DgomaField[] = [
   { key: 'dgoma_benefits_heading', label: '「ご利益」の見出し', defaultValue: '大黒天護摩のご利益', defaultValueEn: 'Blessings of the Daikokuten Goma', translatable: true },
   { key: 'dgoma_benefits_lead', label: '「ご利益」の説明文', multiline: true, defaultValue: '大黒天は、財福のみならず、人々の暮らしに安寧と福徳をもたらす尊天として信仰されています。', defaultValueEn: 'Daikokuten is revered not only for wealth, but as a deity who brings peace and blessings to daily life.', translatable: true },
   {
-    key: 'dgoma_benefits', label: 'ご利益の一覧', type: 'list', hint: '4つずつ並びます（8つがきれいに収まります）。',
+    key: 'dgoma_benefits', label: 'ご利益の一覧', type: 'list', hint: 'パソコンでは、8つなら4つずつ、9つなら3つずつ並びます。',
     listFields: [{ key: 'label', label: 'ご利益' }],
-    defaultValue: J(['商売繁盛', '財福招来', '開運招福', '五穀豊穣', '家内安全', '厄除開運', '身体健全', '心願成就'].map(label => ({ label }))),
-    defaultValueEn: J(['Business prosperity', 'Wealth and fortune', 'Good luck', 'Abundant harvests', 'Family safety', 'Protection from misfortune', 'Good health', 'Fulfillment of wishes'].map(label => ({ label }))),
+    defaultValue: J(['足止', '商売繁盛', '財福招来', '開運招福', '五穀豊穣', '家内安全', '厄除開運', '身体健全', '心願成就'].map(label => ({ label }))),
+    defaultValueEn: J(['Ashidome (keeping fortune close)', 'Business prosperity', 'Wealth and fortune', 'Good luck', 'Abundant harvests', 'Family safety', 'Protection from misfortune', 'Good health', 'Fulfillment of wishes'].map(label => ({ label }))),
+    translatable: true,
+  },
+  { key: 'dgoma_ashidome_heading', label: '「足止」のご利益の見出し', defaultValue: '大黒天ならではのご利益「足止（あしどめ）」', defaultValueEn: 'Ashidome: a blessing unique to Daikokuten', translatable: true },
+  {
+    key: 'dgoma_ashidome', label: '「足止」のご利益の説明', multiline: true, hint: LINES_HINT,
+    defaultValue: [
+      '大黒天には、福や人の流れをその場に留める「足止」のご利益があるとされています。',
+      '商いではお客様の足を留めて商売繁盛へ、ご家庭や人とのお付き合いでは、大切なご縁が離れていかないよう繋ぎ留める祈りとして信仰されてきました。',
+      '福を招くだけでなく、授かった福やご縁を逃さず留める。それが、大黒天ならではのご利益です。',
+    ].join('\n'),
+    defaultValueEn: [
+      'Daikokuten is said to bestow ashidome, the blessing of keeping good fortune and people from slipping away.',
+      'In business, it is a prayer to keep customers coming; in the home and in relationships, a prayer to hold on to precious bonds.',
+      'Not only inviting good fortune, but keeping the fortune and bonds you have received: this is a blessing unique to Daikokuten.',
+    ].join('\n'),
     translatable: true,
   },
   { key: 'dgoma_zoyaku_heading', label: '「増益法」の見出し', defaultValue: '福徳を増す「増益法（ぞうやくほう）」', defaultValueEn: 'Zoyaku-ho: the rite for increasing blessings', translatable: true },
