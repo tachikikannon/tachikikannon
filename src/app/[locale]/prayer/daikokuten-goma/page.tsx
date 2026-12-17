@@ -75,7 +75,7 @@ const T = {
       '密教には、幸福や福徳が増すことを祈る「増益法」という修法が伝えられています。',
       '大黒天への祈りを通じて、心豊かで健やかな日々を過ごせるよう、さまざまな願いの成就を祈念いたします。',
     ],
-    closing: '皆様の日々が安らかで、福徳に満ちたものとなりますよう、心を込めて御祈願申し上げます。',
+    closing: ['皆様の日々が安らかで、福徳に満ちたものとなりますよう、', '心を込めて御祈願申し上げます。'],
     applyHeading: 'お申し込み',
     applyText: '御祈願は予約制です。御祈願時間・御祈願料（御札の大きさ）は御祈願ページをご覧ください。ご参列いただけない場合は、御祈願後に御札を郵送することもできます。',
     ctaGanjitsu: '元旦特別護摩を申し込む',
@@ -145,7 +145,7 @@ const T = {
       'Esoteric Buddhism hands down a rite called zoyaku-ho, performed to increase happiness and blessings.',
       'Through prayer to Daikokuten, we pray for the fulfillment of your wishes, so that your days may be rich in spirit and good health.',
     ],
-    closing: 'We offer our prayers with all our hearts that your days may be peaceful and full of blessings.',
+    closing: ['We offer our prayers with all our hearts that your days may be peaceful and full of blessings.'],
     applyHeading: 'How to Apply',
     applyText: 'Prayer services are by reservation. Please see the Prayer Services page for times and offerings (ofuda sizes). If you cannot attend, the ofuda can be mailed to you after the prayer.',
     ctaGanjitsu: "Apply for the New Year's Day Goma",
@@ -277,7 +277,7 @@ export default async function DaikokutenGomaPage({ params }: { params: Promise<{
                 {t.zoyaku.map(p => <p key={p}>{p}</p>)}
               </div>
             </div>
-            <p className="font-serif text-navy text-center leading-loose mt-10 text-lg">{t.closing}</p>
+            <p className="font-serif text-navy text-center leading-loose mt-10 text-lg">{t.closing.map((line, i) => <span key={line}>{i > 0 && <br />}{line}</span>)}</p>
           </section>
 
           {/* お申し込み */}

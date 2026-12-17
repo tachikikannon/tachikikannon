@@ -134,7 +134,8 @@ export default function GomaHero({ mode, locale, videoSrc = '/videos/chuzenji/he
           </div>
         )}
 
-        <div className="flex flex-col gap-4 lg:max-w-[min(760px,calc(100%_-_320px))] lg:gap-6">
+        {/* 縦書きタイトルと重ならないよう、日本語では右側に余白をとる */}
+        <div className={`flex flex-col gap-4 lg:gap-6 ${isJa ? 'md:pr-[230px] lg:pr-[360px] lg:max-w-[1120px]' : 'lg:max-w-[760px]'}`}>
           {!isJa && (
             <div>
               <h1 className="m-0 font-serif text-3xl leading-tight text-[#e9cd8c] lg:text-5xl">{t.title1}<br />{t.title2}</h1>
