@@ -75,6 +75,7 @@ const navItems: NavItem[] = [
   { href: '/admin/chuzenji/flower-calendar', label: '花ごよみ',    icon: '🌸', group: CHUZENJI_PAGES_GROUP },
   { href: '/admin/chuzenji/about',        label: '拝観案内',       icon: '🎫', group: CHUZENJI_PAGES_GROUP },
   { href: '/admin/chuzenji/prayer',       label: '御祈願',         icon: '🙏', group: CHUZENJI_PAGES_GROUP },
+  { href: '/admin/chuzenji/daikokuten-goma', label: '大黒天護摩',   icon: '🔥', group: CHUZENJI_PAGES_GROUP },
   { href: '/admin/chuzenji/shakyou',      label: '写経体験',       icon: '✍️', group: CHUZENJI_PAGES_GROUP },
   { href: '/admin/chuzenji/shabutu',      label: '写仏体験',       icon: '🖌️', group: CHUZENJI_PAGES_GROUP },
   { href: '/admin/chuzenji/jyuzu',        label: '数珠づくり',     icon: '📿', group: CHUZENJI_PAGES_GROUP },

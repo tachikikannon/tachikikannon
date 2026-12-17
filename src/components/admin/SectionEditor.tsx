@@ -29,6 +29,11 @@ export default function SectionEditor({ title, href, fields, accent = 'navy' }: 
   useEffect(() => {
     const defaults: Record<string, string> = {}
     fields.forEach(f => { if (f.defaultValue) defaults[f.key] = f.defaultValue })
+    // 英語訳の既定値（defaultValueEn）がある文字の欄は、英語欄にも既定値を表示しておく
+    fields.forEach(f => {
+      const en = (f as { defaultValueEn?: string }).defaultValueEn
+      if (f.type !== 'list' && en) defaults[`${f.key}_en`] = en
+    })
     const clearableKeys = new Set(fields.filter(f => 'clearable' in f && f.clearable).map(f => f.key))
     supabase.from('site_content').select('key,value').then(({ data }) => {
       const map: Record<string, string> = { ...defaults }
