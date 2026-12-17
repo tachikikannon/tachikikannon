@@ -18,7 +18,7 @@ const STATIC_PATHS = [
   '/apply', '/blog', '/contact', '/events',
   '/experience/jyuzu', '/experience/jyuzu/gallery', '/experience/shabutu', '/experience/shakyou', '/experience/zazen',
   '/faq', '/flower-calendar', '/goshuin', '/grounds', '/history', '/news', '/order/cod', '/photos',
-  '/prayer', '/prayer/mail-apply', '/prayer/mail-apply/cod', '/prayer/wedding', '/prayer/wedding/apply',
+  '/prayer', '/prayer/daikokuten-goma', '/prayer/mail-apply', '/prayer/mail-apply/cod', '/prayer/wedding', '/prayer/wedding/apply',
   '/privacy', '/reserve',
   '/onsenji', '/onsenji/about', '/onsenji/apply', '/onsenji/contact', '/onsenji/events',
   '/onsenji/events/setsubun', '/onsenji/events/setsubun/apply', '/onsenji/events/yakushiko', '/onsenji/events/yakushiko/apply',

@@ -164,7 +164,12 @@ export default async function PrayerPage({
               <img src="/images/chuzenji/prayer/goma.png" alt="御護摩" className="w-full h-auto" />
             </div>
             <div className="mt-4 bg-white rounded-xl p-6 shadow-sm border-l-4 border-gold leading-relaxed text-gray-700">{g('prayer_about')}</div>
-            <Link href="/reserve?type=prayer&purpose=gokigan" className="btn-gold inline-block mt-4">{t('reserveCta')}</Link>
+            <div className="mt-4 flex flex-wrap gap-3 items-center">
+              <Link href="/reserve?type=prayer&purpose=gokigan" className="btn-gold inline-block">{t('reserveCta')}</Link>
+              <Link href="/prayer/daikokuten-goma" className="btn-outline !border-navy !text-navy hover:!bg-navy hover:!text-white inline-block">
+                {loc === 'en' ? 'About the Hashiri Daikokuten Goma' : '波之利大黒天護摩について詳しく'}
+              </Link>
+            </div>
           </section>
           <section>
             <h2 className="text-xl font-serif text-navy mb-1 pl-3 border-l-4 border-gold">{g('prayer_heading_hours')}</h2>

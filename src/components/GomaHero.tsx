@@ -154,7 +154,7 @@ export default function GomaHero({ mode, locale, videoSrc = '/videos/chuzenji/he
           </ul>
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:gap-4">
             <Link href={APPLY_HREF[mode]} className="btn-gold text-center">{t.cta[mode]}</Link>
-            <Link href="/prayer#goma" className="btn-outline bg-white/10 text-center">{t.about}</Link>
+            <Link href="/prayer/daikokuten-goma" className="btn-outline bg-white/10 text-center">{t.about}</Link>
           </div>
         </div>
       </div>
