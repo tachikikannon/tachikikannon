@@ -106,10 +106,10 @@ export const DGOMA_FIELDS: DgomaField[] = [
   { key: 'dgoma_benefits_heading', label: '「ご利益」の見出し', defaultValue: '大黒天護摩のご利益', defaultValueEn: 'Blessings of the Daikokuten Goma', translatable: true },
   { key: 'dgoma_benefits_lead', label: '「ご利益」の説明文', multiline: true, defaultValue: '大黒天は、財福のみならず、人々の暮らしに安寧と福徳をもたらす尊天として信仰されています。', defaultValueEn: 'Daikokuten is revered not only for wealth, but as a deity who brings peace and blessings to daily life.', translatable: true },
   {
-    key: 'dgoma_benefits', label: 'ご利益の一覧', type: 'list', hint: 'パソコンでは、8つなら4つずつ、9つなら3つずつ並びます。',
+    key: 'dgoma_benefits', label: 'ご利益の一覧', type: 'list', hint: 'パソコンでは、5つまでなら横1列に、8つなら4つずつ、9つなら3つずつ並びます。',
     listFields: [{ key: 'label', label: 'ご利益' }],
-    defaultValue: J(['足止', '商売繁盛', '財福招来', '開運招福', '五穀豊穣', '家内安全', '厄除開運', '身体健全', '心願成就'].map(label => ({ label }))),
-    defaultValueEn: J(['Ashidome (stopping misfortune, keeping fortune)', 'Business prosperity', 'Wealth and fortune', 'Good luck', 'Abundant harvests', 'Family safety', 'Protection from misfortune', 'Good health', 'Fulfillment of wishes'].map(label => ({ label }))),
+    defaultValue: J(['足止', '安産', '諸願成就', '事業成就', '交通安全'].map(label => ({ label }))),
+    defaultValueEn: J(['Ashidome (stopping misfortune, keeping fortune)', 'Safe childbirth', 'Fulfillment of wishes', 'Business success', 'Traffic safety'].map(label => ({ label }))),
     translatable: true,
   },
   { key: 'dgoma_ashidome_heading', label: '「足止」のご利益の見出し', defaultValue: '大黒天ならではのご利益「足止（あしどめ）」', defaultValueEn: 'Ashidome: a blessing unique to Daikokuten', translatable: true },

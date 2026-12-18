@@ -159,11 +159,21 @@ export default async function DaikokutenGomaPage({ params }: { params: Promise<{
           <section>
             <SectionHeading>{g('dgoma_benefits_heading')}</SectionHeading>
             <p className="text-gray-700 leading-loose mb-6">{g('dgoma_benefits_lead')}</p>
-            <ul className={`grid grid-cols-2 gap-3 ${benefits.filter(b => b.label).length % 3 === 0 && benefits.filter(b => b.label).length % 4 !== 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-4'}`}>
-              {benefits.filter(b => b.label).map((b, i) => (
-                <li key={i} className="bg-white border border-gold/50 rounded-lg py-4 px-2 text-center font-serif text-navy tracking-wider shadow-sm">{b.label}</li>
-              ))}
-            </ul>
+            {/* パソコンでの列数：5つまでは横1列、それより多いときは3つずつ（3の倍数）か4つずつ。
+                スマホは2列で、数が奇数のときは最後の1つを横いっぱいにして余りを作らない */}
+            {(() => {
+              const items = benefits.filter(b => b.label)
+              const n = items.length
+              const smCols = ['', 'sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3', 'sm:grid-cols-4', 'sm:grid-cols-5'][n]
+                ?? (n % 3 === 0 && n % 4 !== 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-4')
+              return (
+                <ul className={`grid grid-cols-2 gap-3 ${smCols}`}>
+                  {items.map((b, i) => (
+                    <li key={i} className={`bg-white border border-gold/50 rounded-lg py-4 px-2 text-center font-serif text-navy tracking-wider shadow-sm ${n % 2 === 1 && i === n - 1 ? 'col-span-2 sm:col-span-1' : ''}`}>{b.label}</li>
+                  ))}
+                </ul>
+              )
+            })()}
             {lines(g('dgoma_ashidome')).length > 0 && (
               <div className="mt-8 rounded-xl p-6 shadow-sm bg-navy text-white border border-gold/40">
                 <h3 className="font-serif text-lg text-[#e9cd8c] mb-3">{g('dgoma_ashidome_heading')}</h3>
