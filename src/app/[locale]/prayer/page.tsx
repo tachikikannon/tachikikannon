@@ -163,12 +163,15 @@ export default async function PrayerPage({
             <div className="mt-4 rounded-xl overflow-hidden shadow-sm">
               <img src="/images/chuzenji/prayer/goma.png" alt="御護摩" className="w-full h-auto" />
             </div>
-            <div className="mt-4 bg-white rounded-xl p-6 shadow-sm border-l-4 border-gold leading-relaxed text-gray-700">{g('prayer_about')}</div>
-            <div className="mt-4 flex flex-wrap gap-3 items-center">
-              <Link href="/reserve?type=prayer&purpose=gokigan" className="btn-gold inline-block">{t('reserveCta')}</Link>
-              <Link href="/prayer/daikokuten-goma" className="btn-outline !border-navy !text-navy hover:!bg-navy hover:!text-white inline-block">
-                {loc === 'en' ? 'About the Daikokuten Goma' : '大黒天護摩について'}
+            {/* 大黒天護摩ページへの案内は、お護摩の説明の枠の中に置く（護摩郵送の枠と同じリンクの形） */}
+            <div className="mt-4 bg-white rounded-xl p-6 shadow-sm border-l-4 border-gold leading-relaxed text-gray-700">
+              <p>{g('prayer_about')}</p>
+              <Link href="/prayer/daikokuten-goma" className="inline-block mt-3 text-sm text-navy font-medium border-b border-navy/40 hover:border-navy transition-colors">
+                {loc === 'en' ? 'About the Daikokuten Goma' : '大黒天護摩について'} →
               </Link>
+            </div>
+            <div className="mt-4">
+              <Link href="/reserve?type=prayer&purpose=gokigan" className="btn-gold inline-block">{t('reserveCta')}</Link>
             </div>
           </section>
           <section>
