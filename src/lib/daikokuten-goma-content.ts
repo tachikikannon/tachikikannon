@@ -159,7 +159,7 @@ export const DGOMA_FIELDS: DgomaField[] = [
   },
   { key: 'dgoma_cta_ganjitsu', label: '申込ボタン①の文字（元旦特別護摩の申込フォームへ）', defaultValue: '元旦特別護摩を申し込む', defaultValueEn: "Apply for the New Year's Day Goma", translatable: true },
   { key: 'dgoma_cta_ganjitsu_note', label: '申込ボタン①の下の補足', defaultValue: '1月1日の元旦特別護摩祈祷', defaultValueEn: 'Special goma on January 1', translatable: true },
-  { key: 'dgoma_cta_normal', label: '申込ボタン②の文字（御祈願の予約フォームへ）', defaultValue: '波之利大黒天護摩を申し込む', defaultValueEn: 'Apply for the Daikokuten Goma', translatable: true },
+  { key: 'dgoma_cta_normal', label: '申込ボタン②の文字（御祈願の予約フォームへ）', defaultValue: '大黒天護摩を申し込む', defaultValueEn: 'Apply for the Daikokuten Goma', translatable: true },
   { key: 'dgoma_cta_normal_note', label: '申込ボタン②の下の補足', defaultValue: '通年の御祈願（予約制）', defaultValueEn: 'Year-round prayer service (by reservation)', translatable: true },
   { key: 'dgoma_to_prayer', label: '御祈願ページへのリンクの文字', defaultValue: '御祈願時間・御祈願料を見る', defaultValueEn: 'See prayer times and offerings', translatable: true },
 ]

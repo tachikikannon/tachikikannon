@@ -189,7 +189,11 @@ export default async function DaikokutenGomaPage({ params }: { params: Promise<{
             <p className="text-sm text-white/80 leading-loose mb-8 text-left sm:text-center">{g('dgoma_apply_text')}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Link href="/annual-events/shogatsu/apply" className="btn-gold block">{g('dgoma_cta_ganjitsu')}</Link>
+                {/* 2つの申込ボタンが同じ金色で見分けにくかったため、元旦特別護摩は朱色にして区別する */}
+                <Link href="/annual-events/shogatsu/apply"
+                  className="block px-6 py-3 rounded font-medium tracking-wider bg-[#b33a2b] text-white hover:bg-[#c94a3a] transition-colors duration-200">
+                  {g('dgoma_cta_ganjitsu')}
+                </Link>
                 <p className="text-xs text-white/60 mt-2">{g('dgoma_cta_ganjitsu_note')}</p>
               </div>
               <div>

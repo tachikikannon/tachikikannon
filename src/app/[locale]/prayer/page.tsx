@@ -167,7 +167,7 @@ export default async function PrayerPage({
             <div className="mt-4 flex flex-wrap gap-3 items-center">
               <Link href="/reserve?type=prayer&purpose=gokigan" className="btn-gold inline-block">{t('reserveCta')}</Link>
               <Link href="/prayer/daikokuten-goma" className="btn-outline !border-navy !text-navy hover:!bg-navy hover:!text-white inline-block">
-                {loc === 'en' ? 'About the Hashiri Daikokuten Goma' : '波之利大黒天護摩について詳しく'}
+                {loc === 'en' ? 'About the Daikokuten Goma' : '大黒天護摩について'}
               </Link>
             </div>
           </section>
