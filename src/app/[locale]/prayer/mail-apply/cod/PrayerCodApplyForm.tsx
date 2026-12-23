@@ -4,22 +4,22 @@ import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { calcShippingFeeByWeight, type ShippingTier } from '@/lib/shipping'
 import { submitForm } from '@/lib/submitForm'
+import { GOMA_WISHES, gomaWishLabel } from '@/lib/gomaWishes'
 import { PhoneHours } from '@/components/VisitingHours'
 
 type Status = 'idle' | 'loading' | 'error'
 type Fee = { price: string; size: string; weight_g: number }
-
-const WISH_OPTIONS = ['心願成就', '家内安全', '身体健全', '身上安全', '商売繁盛', '開運', '厄除', '良縁成就', '安産', '病気平癒', '闘病平癒']
 
 function priceToNumber(price: string): number {
   return Number(price.replace(/[^\d]/g, '')) || 0
 }
 
 function WishSelect({ value, onChange, required, placeholder }: { value: string; onChange: (v: string) => void; required?: boolean; placeholder: string }) {
+  const locale = useLocale()
   return (
     <select required={required} className="admin-input" value={value} onChange={e => onChange(e.target.value)}>
       <option value="">{placeholder}</option>
-      {WISH_OPTIONS.map(w => <option key={w} value={w}>{w}</option>)}
+      {GOMA_WISHES.map(([w]) => <option key={w} value={w}>{gomaWishLabel(w, locale)}</option>)}
     </select>
   )
 }
@@ -116,8 +116,8 @@ export default function PrayerCodApplyForm({ fees: FEE_OPTIONS, shippingTiers }:
     ...(form.postal ? [[t('postalLabel'), form.postal] as [string, string]] : []),
     [t('addressLabel'), form.address],
     [t('feeHeading'), fee],
-    [t('wish1Label'), form.wish1],
-    ...(form.wish2 ? [[t('wish2Label'), form.wish2] as [string, string]] : []),
+    [t('wish1Label'), gomaWishLabel(form.wish1, locale)],
+    ...(form.wish2 ? [[t('wish2Label'), gomaWishLabel(form.wish2, locale)] as [string, string]] : []),
     [t('subtotalLabel'), `¥${subtotal.toLocaleString()}`],
     [t('shippingFeeLabel'), shippingFee !== null ? `¥${shippingFee.toLocaleString()}` : t('shippingUnknownNote')],
     [t('grandTotalLabel'), `¥${grandTotal.toLocaleString()}`],

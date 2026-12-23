@@ -7,26 +7,12 @@ import ReservationCalendar from '@/components/ReservationCalendar'
 import { useVisitingHours } from '@/components/VisitingHoursProvider'
 import { getSeason, getTimeSlots } from '@/lib/reservationSlots'
 import { formatClock, SHAKYOU_LAST_ENTRY_MINUTES } from '@/lib/visitingHours'
+import { GOMA_WISHES, gomaWishLabel } from '@/lib/gomaWishes'
 import type { ReservationType } from '@/types'
 
 const RESERVATION_TYPES: ReservationType[] = ['prayer', 'shakyou', 'shabutu', 'jyuzu', 'zazen']
 const PURPOSE_VALUES = ['gokigan', 'newcar', 'anzan', 'shichigosan', 'other']
 
-// 護摩祈願のお願い事（願意）。値は日本語のまま保存し、英語フォームでは英訳を併記する。
-const WISHES: [string, string][] = [
-  ['身体健全', 'Good health'], ['家内安全', 'Family safety'], ['商売繫盛', 'Business prosperity'],
-  ['心願成就', 'Fulfillment of wishes'], ['無病息災', 'Freedom from illness'], ['交通安全', 'Traffic safety'],
-  ['病気平癒', 'Recovery from illness'], ['事業成就', 'Business success'], ['金運', 'Financial fortune'],
-  ['諸魔退散', 'Warding off evil'], ['先祖供養', 'Memorial for ancestors'], ['開運', 'Good fortune'],
-  ['厄除け', 'Protection from misfortune'], ['良縁成就', 'Good relationships / marriage'], ['災難除け', 'Protection from disaster'],
-  ['方位除け', 'Protection from unlucky directions'], ['合格祈願', 'Passing exams'], ['従業員安全', 'Employee safety'],
-  ['学業成就', 'Academic success'], ['星除け', 'Protection from unlucky stars'], ['就職成就', 'Finding employment'],
-  ['安産', 'Safe childbirth'], ['足止', 'Keeping loved ones close'], ['子授け', 'Blessing of a child'],
-  ['社内安全', 'Workplace safety'], ['家業繁栄', 'Family business prosperity'], ['子宝祈願', 'Prayer for children'],
-  ['必勝祈願', 'Victory'], ['大学合格祈願', 'University admission'], ['御礼', 'Gratitude'],
-  ['天下泰平', 'Peace in the world'], ['満願御礼', 'Gratitude for fulfilled wishes'], ['海上安全', 'Safety at sea'],
-  ['大漁満足', 'Bountiful catch'],
-]
 const MAX_APPLICANTS = 10
 const CIRCLED = ['②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪']
 
@@ -41,7 +27,7 @@ function WishSelect({ value, onChange, required, placeholder, optionalPlaceholde
   return (
     <select required={required} className="admin-input" value={value} onChange={e => onChange(e.target.value)}>
       <option value="">{required ? placeholder : optionalPlaceholder}</option>
-      {WISHES.map(([w]) => <option key={w} value={w}>{labelOf(w)}</option>)}
+      {GOMA_WISHES.map(([w]) => <option key={w} value={w}>{labelOf(w)}</option>)}
     </select>
   )
 }
@@ -107,11 +93,7 @@ export default function ReserveForm({ fees, prayerFees }: { fees: Record<Reserva
   const [applicants, setApplicants] = useState<Applicant[]>([])
   const [attendOnly, setAttendOnly] = useState(0)
   const isGoma = form.type === 'prayer' && purpose === 'gokigan'
-  const wishLabel = (w: string) => {
-    if (locale === 'ja') return w
-    const en = WISHES.find(x => x[0] === w)?.[1]
-    return en ? `${en}（${w}）` : w
-  }
+  const wishLabel = (w: string) => gomaWishLabel(w, locale)
   const feeLabel = (price: string) => {
     const f = prayerFees.find(x => x.price === price)
     return f ? `${f.price}（${f.size}）` : price

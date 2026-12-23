@@ -5,6 +5,7 @@ import { Link } from '@/i18n/navigation'
 import { getLocalizedContent } from '@/lib/site-content'
 import type { Locale } from '@/i18n/routing'
 import { submitForm } from '@/lib/submitForm'
+import { GOMA_WISHES, gomaWishLabel } from '@/lib/gomaWishes'
 import { PhoneHours } from '@/components/VisitingHours'
 
 type Status = 'idle' | 'loading' | 'error'
@@ -13,7 +14,6 @@ type AgeCategory = 'adult' | 'child'
 type ShipMode = 'same' | 'separate'
 type Applicant = { key: number; name: string; nameKana: string; address: string; wish1: string; wish2: string; participate: Participate; ageCategory: AgeCategory; shipMode: ShipMode }
 
-const WISH_OPTIONS = ['心願成就', '家内安全', '身体健全', '身上安全', '商売繁盛', '開運', '厄除', '良縁成就', '安産', '病気平癒', '闘病平癒']
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩']
 const MAX_APPLICANTS = CIRCLED.length
 let applicantKeySeq = 0
@@ -34,10 +34,11 @@ function shippingFeeForCount(count: number): number {
 }
 
 function WishSelect({ value, onChange, required, placeholder }: { value: string; onChange: (v: string) => void; required?: boolean; placeholder: string }) {
+  const locale = useLocale()
   return (
     <select required={required} className="admin-input" value={value} onChange={e => onChange(e.target.value)}>
       <option value="">{placeholder}</option>
-      {WISH_OPTIONS.map(w => <option key={w} value={w}>{w}</option>)}
+      {GOMA_WISHES.map(([w]) => <option key={w} value={w}>{gomaWishLabel(w, locale)}</option>)}
     </select>
   )
 }
@@ -232,7 +233,7 @@ export default function FunazentoApplyForm({ content }: { content: Record<string
       const shipLine = a.participate !== 'no' ? '' : `\n${t('shipModeLabel')}：${a.shipMode === 'separate' ? t('shipModeSeparate') : t('shipModeSame')}`
       return [
         `${t('applicantLabel')}${a.circled}`,
-        `${a.name}${showNameKana && a.nameKana ? `\n${t('repNameKanaLabel')}：${a.nameKana}` : ''}（${a.address || '住所未記入'}）\n${t('participateHeading')}：${a.participate === 'yes' ? ageLabel(t, a.ageCategory) : t('participateNo')}　${t('feePerPersonLabel')}：¥${feeFor(a.participate, a.ageCategory).toLocaleString()}${shipLine}\n${t('repWishHeading')}：${[a.wish1, a.wish2].filter(Boolean).join('、') || '未選択'}`,
+        `${a.name}${showNameKana && a.nameKana ? `\n${t('repNameKanaLabel')}：${a.nameKana}` : ''}（${a.address || '住所未記入'}）\n${t('participateHeading')}：${a.participate === 'yes' ? ageLabel(t, a.ageCategory) : t('participateNo')}　${t('feePerPersonLabel')}：¥${feeFor(a.participate, a.ageCategory).toLocaleString()}${shipLine}\n${t('repWishHeading')}：${[a.wish1, a.wish2].filter(Boolean).map(w => gomaWishLabel(w, locale)).join('、') || '未選択'}`,
       ] as [string, string]
     })
 
@@ -249,8 +250,8 @@ export default function FunazentoApplyForm({ content }: { content: Record<string
     ...(form.postal ? [[t('postalLabel'), form.postal] as [string, string]] : []),
     [t('addressLabel'), form.address],
     [t('participateHeading'), `${form.participate === 'yes' ? ageLabel(t, form.ageCategory) : t('participateNo')}　¥${repFee.toLocaleString()}`],
-    [t('wish1Label'), form.wish1],
-    ...(form.wish2 ? [[t('wish2Label'), form.wish2] as [string, string]] : []),
+    [t('wish1Label'), gomaWishLabel(form.wish1, locale)],
+    ...(form.wish2 ? [[t('wish2Label'), gomaWishLabel(form.wish2, locale)] as [string, string]] : []),
     ...applicantRows,
     ...shippingRows,
     [t('subtotalLabel'), `¥${feesTotal.toLocaleString()}`],
