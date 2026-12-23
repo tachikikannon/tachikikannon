@@ -823,13 +823,13 @@ const SECTIONS: Section[] = [
         defaultValue: J([
           { month: '6月', date: '6月18日', time: '午前10時〜', name: '観音講・大護摩供・地蔵流し', desc: '毎年6月18日に、ご信徒の皆様にご参列いただいての大法要を執り行います。観音講・波之利大黒天堂大護摩供に続き、中禅寺湖にてお地蔵様を湖上に流す「地蔵流し」を行います。' },
           { month: '8月', date: '8月4日', time: '午前10時〜', name: '船禅頂（ふなぜんじょう）', desc: '日光開山 勝道上人の霊跡を船で巡拝する伝統行事です。中禅寺湖を舞台に、上人が切り開いた修験の道を水上から辿ります。湖上から望む男体山と中禅寺の景観とともに、千二百余年の歴史に思いを馳せる特別な体験です。' },
-          { month: '1月', date: '1月1日', time: '午前0時〜', name: '正月元旦特別護摩祈願', desc: '新しい年の始まりにあたり、皆様の一年の無病息災・家内安全・交通安全･開運招福･合格祈願･厄除けなどを祈願する特別な護摩祈祷です。御札は5,000円〜30,000円よりお選びいただけます。事前申し込み・最大5名まで同時申込可。' },
+          { month: '1月', date: '1月1日', time: '午前0時〜', name: '正月元旦特別護摩祈願', desc: '新しい年の始まりにあたり、皆様の一年の無病息災・家内安全・交通安全･開運招福･合格祈願･厄除けなどを祈願する特別な護摩祈祷です。御札は5,000円〜30,000円よりお選びいただけます。事前申し込み制・複数名様の同時申込可。' },
         ]),
         translatable: true,
         defaultValueEn: J([
           { month: 'June', date: 'June 18', time: 'From 10:00 AM', name: 'Kannonko, Grand Goma Fire Ritual & Jizo Nagashi', desc: 'Every June 18, a grand ceremony is held with devotees in attendance. Following the Kannonko service and the grand goma fire ritual at Hashiri Daikokuten Hall, Jizo statues are floated on Lake Chuzenji in the "Jizo Nagashi" ceremony.' },
           { month: 'August', date: 'August 4', time: 'From 10:00 AM', name: 'Funazenjyo (Boat Pilgrimage)', desc: 'A traditional event tracing the sacred sites of Priest Shodo, who opened Nikko, by boat. On Lake Chuzenji, participants retrace the ascetic path he carved out, viewed from the water. A special experience reflecting on over 1,200 years of history amid views of Mt. Nantai and Chuzenji.' },
-          { month: 'January', date: 'January 1', time: 'From 12:00 AM', name: 'New Year\'s Day Special Goma Prayer', desc: 'At the start of the new year, a special goma fire prayer for good health, household safety, traffic safety, good fortune, success in exams, and protection from misfortune throughout the year. Ofuda talismans range from ¥5,000 to ¥30,000. Advance application required; up to 5 people per application.' },
+          { month: 'January', date: 'January 1', time: 'From 12:00 AM', name: 'New Year\'s Day Special Goma Prayer', desc: 'At the start of the new year, a special goma fire prayer for good health, household safety, traffic safety, good fortune, success in exams, and protection from misfortune throughout the year. Ofuda talismans range from ¥5,000 to ¥30,000. Advance application required; multiple people can apply together.' },
         ]),
       },
     ],
@@ -843,7 +843,7 @@ const SECTIONS: Section[] = [
       { key: 'shogatsu_about', label: '行事について（説明文）', multiline: true, defaultValue: '正月元旦特別護摩祈願は、新しい年の始まりにあたり、皆様の一年の無病息災・家内安全・開運招福を祈願する特別な護摩祈祷です。元日、僧侶による厳かな護摩焚きとともに、新年の平安と幸福をお祈りいたします。御札は4種類の中からお選びいただき、お申し込み時にお願い事を2つまでお選びいただけます。', translatable: true },
       { key: 'shogatsu_info_date', label: '開催日（カード表示）', defaultValue: '1月1日（毎年）', translatable: true },
       { key: 'shogatsu_info_time', label: '開始時間（カード表示）', defaultValue: '午前0時〜', translatable: true },
-      { key: 'shogatsu_info_join', label: '参加（カード表示）', defaultValue: '事前申し込み必要（最大5名まで）', translatable: true },
+      { key: 'shogatsu_info_join', label: '参加（カード表示）', defaultValue: '事前申し込み必要（複数名様の同時申込可）', translatable: true },
       { key: 'shogatsu_heading_schedule', label: '「タイムスケジュール」見出し', defaultValue: 'タイムスケジュール', translatable: true },
       {
         key: 'shogatsu_schedule', label: 'タイムスケジュール', type: 'list',
@@ -875,19 +875,19 @@ const SECTIONS: Section[] = [
         key: 'shogatsu_notes', label: 'ご参加にあたって', type: 'list',
         listFields: [{ key: 'text', label: '注意事項', multiline: true }],
         defaultValue: J([
-          { text: '事前の申し込みが必要です。1回のお申し込みで最大5名様までまとめてお申し込みいただけます。' },
+          { text: '事前の申し込みが必要です。1回のお申し込みで複数名様分をまとめてお申し込みいただけます。' },
           { text: '御札は5,000円（28㎝）・10,000円（32㎝）・20,000円（38㎝）・30,000円（42.5㎝）よりお選びいただけます。' },
           { text: 'お申し込みは、申し込みフォーム内の代金引換（代引き）またはECサイトよりお選びいただけます。代引きの場合、送料・手数料は別途ご負担いただきます。' },
         ]),
         translatable: true,
         defaultValueEn: J([
-          { text: 'Advance application is required. A single application can cover up to 5 people.' },
+          { text: 'Advance application is required. A single application can cover multiple people.' },
           { text: 'Ofuda talismans are available in 4 sizes: ¥5,000 (28cm), ¥10,000 (32cm), ¥20,000 (38cm), and ¥30,000 (42.5cm).' },
           { text: 'You may apply via cash on delivery or the online shop within the application form. For cash on delivery, shipping and handling fees are charged separately.' },
         ]),
       },
       { key: 'shogatsu_cta_heading', label: 'CTA見出し', defaultValue: '正月元旦特別護摩祈願 お申し込み', translatable: true },
-      { key: 'shogatsu_cta_text', label: 'CTA説明文（改行はそのまま反映されます）', multiline: true, defaultValue: '最大5名まで同時にお申し込みいただけます。\n代金引換（代引き）・ECサイトのいずれからもお申し込みいただけます。', translatable: true },
+      { key: 'shogatsu_cta_text', label: 'CTA説明文（改行はそのまま反映されます）', multiline: true, defaultValue: '複数名様分をまとめてお申し込みいただけます。\n代金引換（代引き）・ECサイトのいずれからもお申し込みいただけます。', translatable: true },
     ],
   },
   {

@@ -14,8 +14,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     title: locale === 'en' ? `${t('title')} Application` : `${t('title')} 申し込み`,
     description: locale === 'en'
-      ? "Application form for the New Year's Day Special Goma Prayer Ritual (January 1). Up to 5 people per application."
-      : '正月元旦特別護摩祈祷（1月1日開催）のお申し込みフォームです。最大5名まで同時にお申し込みいただけます。',
+      ? "Application form for the New Year's Day Special Goma Prayer Ritual (January 1). Multiple people can apply together."
+      : '正月元旦特別護摩祈祷（1月1日開催）のお申し込みフォームです。複数名様分をまとめてお申し込みいただけます。',
     alternates: buildAlternates(locale, '/annual-events/shogatsu/apply'),
   }
 }

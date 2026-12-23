@@ -16,8 +16,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     title: locale === 'en' ? `${t('title')} (January 1)` : `${t('title')}（1月1日）`,
     description: locale === 'en'
-      ? 'Held every January 1st. A special Goma fire ritual praying for good health, family safety, and good fortune in the new year. Advance application required, up to 5 people per application.'
-      : '毎年1月1日開催。新しい年の始まりに一年の無病息災・家内安全・開運招福を祈願する特別護摩祈祷。事前申し込み必要、最大5名まで同時申込可。',
+      ? 'Held every January 1st. A special Goma fire ritual praying for good health, family safety, and good fortune in the new year. Advance application required; multiple people can apply together.'
+      : '毎年1月1日開催。新しい年の始まりに一年の無病息災・家内安全・開運招福を祈願する特別護摩祈祷。事前申し込み必要、複数名様の同時申込可。',
     alternates: buildAlternates(locale, '/annual-events/shogatsu'),
   }
 }
@@ -26,12 +26,12 @@ const DEFAULT_SCHEDULE: { time: string; title: string; desc: string }[] = []
 const DEFAULT_SCHEDULE_EN: { time: string; title: string; desc: string }[] = []
 
 const DEFAULT_NOTES = [
-  { text: '事前の申し込みが必要です。1回のお申し込みで最大5名様までまとめてお申し込みいただけます。' },
+  { text: '事前の申し込みが必要です。1回のお申し込みで複数名様分をまとめてお申し込みいただけます。' },
   { text: '御札は5,000円（28㎝）・10,000円（32㎝）・20,000円（38㎝）・30,000円（42.5㎝）よりお選びいただけます。' },
   { text: 'お申し込みは、申し込みフォーム内の代金引換（代引き）またはECサイトよりお選びいただけます。代引きの場合、送料・手数料は別途ご負担いただきます。' },
 ]
 const DEFAULT_NOTES_EN = [
-  { text: 'Advance application is required. A single application can cover up to 5 people.' },
+  { text: 'Advance application is required. A single application can cover multiple people.' },
   { text: 'Ofuda talismans are available in 4 sizes: ¥5,000 (28cm), ¥10,000 (32cm), ¥20,000 (38cm), and ¥30,000 (42.5cm).' },
   { text: 'You may apply via cash on delivery or the online shop within the application form. For cash on delivery, shipping and handling fees are charged separately.' },
 ]
@@ -54,8 +54,8 @@ const DEFAULTS: Record<string, string> = {
   shogatsu_info_date_en: 'January 1st (annually)',
   shogatsu_info_time: '午前0時〜',
   shogatsu_info_time_en: 'From 12:00 AM',
-  shogatsu_info_join: '事前申し込み必要（最大5名まで）',
-  shogatsu_info_join_en: 'Advance application required (up to 5 people)',
+  shogatsu_info_join: '事前申し込み必要（複数名様の同時申込可）',
+  shogatsu_info_join_en: 'Advance application required (multiple people per application)',
   shogatsu_heading_schedule: 'タイムスケジュール',
   shogatsu_heading_schedule_en: 'Schedule',
   shogatsu_heading_fees: '御札の種類',
@@ -64,8 +64,8 @@ const DEFAULTS: Record<string, string> = {
   shogatsu_heading_notes_en: 'Notes for Participants',
   shogatsu_cta_heading: '正月元旦特別護摩祈願 お申し込み',
   shogatsu_cta_heading_en: 'New Year\'s Day Special Goma Prayer Ritual Application',
-  shogatsu_cta_text: '最大5名まで同時にお申し込みいただけます。\n代金引換（代引き）・ECサイトのいずれからもお申し込みいただけます。',
-  shogatsu_cta_text_en: 'Up to 5 people can apply together in a single application.\nYou may apply by cash on delivery or through the online shop.',
+  shogatsu_cta_text: '複数名様分をまとめてお申し込みいただけます。\n代金引換（代引き）・ECサイトのいずれからもお申し込みいただけます。',
+  shogatsu_cta_text_en: 'Multiple people can apply together in a single application.\nYou may apply by cash on delivery or through the online shop.',
   shogatsu_notes: JSON.stringify(DEFAULT_NOTES),
   shogatsu_notes_en: JSON.stringify(DEFAULT_NOTES_EN),
   shogatsu_fees: JSON.stringify(DEFAULT_FEES),

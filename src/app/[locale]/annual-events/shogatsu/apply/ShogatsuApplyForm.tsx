@@ -9,12 +9,18 @@ import { PhoneHours } from '@/components/VisitingHours'
 
 type Status = 'idle' | 'loading' | 'error'
 type ShipMode = 'same' | 'separate'
-type Applicant = { name: string; nameKana: string; address: string; wish1: string; wish2: string; fee: string; shipMode: ShipMode }
+type Applicant = { name: string; nameKana: string; postal: string; address: string; wish1: string; wish2: string; fee: string; shipMode: ShipMode }
 
-// 「代表者様のお札」で「6人目以降のお申込み」を選んだときの値（御札の金額とは別の印）
-const CONTINUATION = 'continuation'
-const CIRCLED = ['②', '③', '④', '⑤']
-const emptyApplicant = (): Applicant => ({ name: '', nameKana: '', address: '', wish1: '', wish2: '', fee: '', shipMode: 'same' })
+const emptyApplicant = (): Applicant => ({ name: '', nameKana: '', postal: '', address: '', wish1: '', wish2: '', fee: '', shipMode: 'same' })
+
+// 申込者の番号（代表者様を①とし、追加順に②③…）。人数に上限がないため、丸数字のある㊿より先は(51)のように表す
+function applicantNumber(index: number): string {
+  const n = index + 2
+  if (n <= 20) return String.fromCharCode(0x2460 + n - 1)
+  if (n <= 35) return String.fromCharCode(0x3251 + n - 21)
+  if (n <= 50) return String.fromCharCode(0x32b1 + n - 36)
+  return `(${n})`
+}
 
 function priceToNumber(price: string): number {
   return Number(price.replace(/[^\d]/g, '')) || 0
@@ -37,7 +43,7 @@ type Fee = { price: string; size: string; weight_g: number }
 
 function FeeSelect({ value, onChange, options, placeholder }: { value: string; onChange: (v: string) => void; options: Fee[]; placeholder: string }) {
   return (
-    <select className="admin-input" value={value} onChange={e => onChange(e.target.value)}>
+    <select required className="admin-input" value={value} onChange={e => onChange(e.target.value)}>
       <option value="">{placeholder}</option>
       {options.map(f => <option key={f.price} value={f.price}>{f.price}（{f.size}）</option>)}
     </select>
@@ -53,12 +59,8 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
   // フリガナは日本語話者向けの慣習で、外国語話者には該当しないため日本語以外では欄自体を出さない。
   const showNameKana = locale === 'ja'
   const [form, setForm] = useState({ name: '', nameKana: '', email: '', phone: '', postal: '', address: '', wish1: '', wish2: '' })
-  const [feeChoice, setFeeChoice] = useState('')
-  // 6人目以降の追加申込：代表者様の御札は1回目で申込済みのため、御札代・お願い事に含めない
-  const isContinuation = feeChoice === CONTINUATION
-  const fee = isContinuation ? '' : feeChoice
-  const [continuationError, setContinuationError] = useState(false)
-  const [applicants, setApplicants] = useState<Applicant[]>(Array.from({ length: 4 }, emptyApplicant))
+  const [fee, setFee] = useState('')
+  const [applicants, setApplicants] = useState<Applicant[]>([])
   const [notes, setNotes] = useState('')
   const [step, setStep] = useState<'input' | 'confirm' | 'done'>('input')
   const [status, setStatus] = useState<Status>('idle')
@@ -70,13 +72,9 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
       setForm(prev => ({ ...prev, [field]: e.target.value }))
   }
 
-  function setApplicant(i: number, field: keyof Applicant, value: string) {
+  function setApplicant<K extends keyof Applicant>(i: number, field: K, value: Applicant[K]) {
     setApplicants(prev => prev.map((a, idx) => idx === i ? { ...a, [field]: value } : a))
   }
-  function setApplicantShipMode(i: number, mode: ShipMode) {
-    setApplicants(prev => prev.map((a, idx) => idx === i ? { ...a, shipMode: mode } : a))
-  }
-
   function weightOf(price: string): number {
     return FEE_OPTIONS.find(f => f.price === price)?.weight_g ?? 0
   }
@@ -86,9 +84,9 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
       .filter(x => x.count > 0)
   }
 
-  const activeApplicants = applicants
-    .map((a, i) => ({ ...a, circled: CIRCLED[i] }))
-    .filter(a => a.name.trim() && a.fee)
+  const numberedApplicants = applicants.map((a, i) => ({ ...a, num: applicantNumber(i) }))
+  // 入力途中の集計用。確認画面へ進む時点では必須チェックにより全員が対象になる
+  const activeApplicants = numberedApplicants.filter(a => a.fee)
   const sameAddressApplicants = activeApplicants.filter(a => a.shipMode === 'same')
   const separateApplicants = activeApplicants.filter(a => a.shipMode === 'separate')
 
@@ -111,11 +109,6 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
 
   function goToConfirm(e: React.FormEvent) {
     e.preventDefault()
-    if (isContinuation && activeApplicants.length === 0) {
-      setContinuationError(true)
-      return
-    }
-    setContinuationError(false)
     setStep('confirm')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -125,16 +118,18 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  function shipAddress(a: Applicant): string {
+    return `${a.postal ? `〒${a.postal} ` : ''}${a.address}`
+  }
+
   async function handleSubmit() {
     setStatus('loading')
 
-    const applicantLines = applicants
-      .map((a, i) => ({ ...a, num: CIRCLED[i] }))
-      .filter(a => a.name.trim())
+    const applicantLines = numberedApplicants
       .map(a => {
-        const shipLabel = !a.fee ? '' : a.shipMode === 'separate' ? '　発送：別住所に個別発送' : '　発送：代表者とまとめて発送'
         const kanaLabel = a.nameKana ? `　フリガナ：${a.nameKana}` : ''
-        return `${a.num} ${a.name}${kanaLabel}（${a.address || '住所未記入'}）　御札：${a.fee || '未選択'}${shipLabel}　願い事：${[a.wish1, a.wish2].filter(Boolean).join('、') || '未選択'}`
+        const shipLabel = a.shipMode === 'separate' ? `別の住所に個別発送（${shipAddress(a)}）` : '代表者と同じ住所にまとめて発送'
+        return `${a.num} ${a.name}${kanaLabel}\n　御札：${a.fee}\n　願い事：${[a.wish1, a.wish2].filter(Boolean).join('、')}\n　発送：${shipLabel}`
       })
       .join('\n')
 
@@ -146,7 +141,7 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
         ]
       : []
     const separateLines = separateShipments.flatMap(({ applicant: a, shippingFee: sf }) => [
-      `【${a.circled} ${a.name}様へ個別発送（${a.address || '住所未記入'}）】`,
+      `【${a.num} ${a.name}様へ個別発送（${shipAddress(a)}）】`,
       `${a.fee} × 1点`,
       `送料：${sf !== null ? `¥${sf.toLocaleString()}` : '追ってご案内'}`,
     ])
@@ -158,8 +153,8 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
       `電話番号：${form.phone}`,
       `郵便番号：${form.postal}`,
       `住所：${form.address}`,
-      isContinuation ? '' : `お願い事：${[form.wish1, form.wish2].filter(Boolean).join('、')}`,
-      isContinuation ? '御札：6人目以降のお申込み（代表者様の御札は前回のお申込み分）' : `御札：${fee}`,
+      `お願い事：${[form.wish1, form.wish2].filter(Boolean).join('、')}`,
+      `御札：${fee}`,
       `お支払い方法：代金引換（代引き）`,
       applicantLines ? `\n【申込者一覧】\n${applicantLines}` : '',
       mainLines.length ? `\n${mainLines.join('\n')}` : '',
@@ -202,17 +197,15 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
     </main>
   )
 
-  const applicantRows: [string, string][] = applicants
-    .map((a, i) => ({ ...a, num: CIRCLED[i] }))
-    .filter(a => a.name.trim())
-    .map(a => {
-      const shipLabel = !a.fee ? '' : a.shipMode === 'separate' ? `（${t('shipModeSeparate')}）` : `（${t('shipModeSame')}）`
-      const kanaLine = showNameKana && a.nameKana ? `\n${t('repNameKanaLabel')}：${a.nameKana}` : ''
-      return [
-        `${t('applicantLabel')}${a.num}`,
-        `${a.name}${kanaLine}（${a.address || '住所未記入'}）\n${t('applicantFeeLabel')}：${a.fee || '未選択'}${shipLabel}\n${t('repWishHeading')}：${[a.wish1, a.wish2].filter(Boolean).map(w => gomaWishLabel(w, locale)).join('、') || '未選択'}`,
-      ] as [string, string]
-    })
+  const applicantRows: [string, string][] = numberedApplicants.map(a => [
+    `${t('applicantLabel')}${a.num}`,
+    [
+      a.name + (showNameKana && a.nameKana ? `（${a.nameKana}）` : ''),
+      `${t('applicantFeeLabel')}：${a.fee}`,
+      `${t('wishesLabel')}：${[a.wish1, a.wish2].filter(Boolean).map(w => gomaWishLabel(w, locale)).join('、')}`,
+      `${t('shipModeLabel')}：${a.shipMode === 'separate' ? `${t('shipModeSeparate')}\n${shipAddress(a)}` : t('shipModeSame')}`,
+    ].join('\n'),
+  ])
 
   const confirmRows: [string, string][] = [
     [t('repNameLabel'), form.name],
@@ -221,9 +214,9 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
     [t('phoneLabel'), form.phone],
     ...(form.postal ? [[t('postalLabel'), form.postal] as [string, string]] : []),
     [t('addressLabel'), form.address],
-    [t('feeHeading'), isContinuation ? t('feeContinuation') : fee],
-    ...(!isContinuation ? [[t('wish1Label'), gomaWishLabel(form.wish1, locale)] as [string, string]] : []),
-    ...(!isContinuation && form.wish2 ? [[t('wish2Label'), gomaWishLabel(form.wish2, locale)] as [string, string]] : []),
+    [t('feeHeading'), fee],
+    [t('wish1Label'), gomaWishLabel(form.wish1, locale)],
+    ...(form.wish2 ? [[t('wish2Label'), gomaWishLabel(form.wish2, locale)] as [string, string]] : []),
     ...applicantRows,
     [t('subtotalLabel'), `¥${subtotal.toLocaleString()}`],
     [t('shippingTotalLabel'), `¥${shippingFeeTotal.toLocaleString()}${hasUnknownShippingFee ? t('shippingUnknownSuffix') : ''}`],
@@ -300,10 +293,7 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
           </div>
           <div className="flex gap-2 text-sm text-amber-700">
             <span className="flex-shrink-0">👥</span>
-            <div className="space-y-2">
-              <p>{t.rich('noticeCapacity', { b: chunks => <strong>{chunks}</strong> })}</p>
-              <p>{t.rich('noticeCapacityMore', { b: chunks => <strong>{chunks}</strong> })}</p>
-            </div>
+            <p>{t.rich('noticeCapacity', { b: chunks => <strong>{chunks}</strong> })}</p>
           </div>
         </div>
 
@@ -345,25 +335,14 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
                 <label key={price}
                   className={`flex flex-col items-center justify-center gap-1 rounded-xl border p-3 cursor-pointer transition-colors ${fee === price ? 'border-navy bg-navy/5' : 'border-gray-200 hover:border-navy/40'}`}>
                   <input type="radio" name="fee" required className="sr-only" value={price}
-                    checked={fee === price} onChange={() => setFeeChoice(price)} />
+                    checked={fee === price} onChange={() => setFee(price)} />
                   <span className="font-bold text-navy text-sm">{price}</span>
                   <span className="text-xs text-gray-500">{size}</span>
                 </label>
               ))}
-              <label
-                className={`col-span-2 flex flex-col items-center justify-center gap-1 rounded-xl border p-3 text-center cursor-pointer transition-colors ${isContinuation ? 'border-navy bg-navy/5' : 'border-gray-200 hover:border-navy/40'}`}>
-                <input type="radio" name="fee" required className="sr-only" value={CONTINUATION}
-                  checked={isContinuation} onChange={() => setFeeChoice(CONTINUATION)} />
-                <span className="font-bold text-navy text-sm">{t('feeContinuation')}</span>
-                <span className="text-xs text-gray-500">{t('feeContinuationSub')}</span>
-              </label>
             </div>
-            {isContinuation && (
-              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-3">{t('feeContinuationHint')}</p>
-            )}
           </div>
 
-          {!isContinuation && (
           <div className="border-t border-gray-200 pt-5">
             <p className="text-sm font-medium text-navy mb-1">{t('repWishHeading')}</p>
             <p className="text-xs text-gray-400 mb-4">{t('repWishSub')}</p>
@@ -378,51 +357,80 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
               </div>
             </div>
           </div>
-          )}
 
           <div className="border-t border-gray-200 pt-5">
             <p className="text-sm font-medium text-navy mb-1">{t('applicantsHeading')}</p>
-            <p className="text-xs text-gray-400 mb-1">{t('applicantsSub')}</p>
-            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">{t('applicantsAddressNote')}</p>
-            <div className="space-y-4">
-              {applicants.map((a, i) => (
-                <div key={i} className="border border-gray-200 rounded-lg p-4">
-                  <p className="text-sm font-medium text-navy mb-3">{t('applicantLabel')}{CIRCLED[i]}</p>
-                  <div className="space-y-3 mb-3">
-                    <input className="admin-input" placeholder={t('applicantNamePlaceholder')} value={a.name} onChange={e => setApplicant(i, 'name', e.target.value)} />
-                    {showNameKana && (
-                      <input className="admin-input" pattern="[ぁ-んー\s　]*" title={t('applicantNameKanaPlaceholder')}
-                        placeholder={t('applicantNameKanaPlaceholder')} value={a.nameKana} onChange={e => setApplicant(i, 'nameKana', e.target.value)} />
-                    )}
-                    <input className="admin-input" placeholder={t('applicantAddressPlaceholder')} value={a.address} onChange={e => setApplicant(i, 'address', e.target.value)} />
+            <p className="text-xs text-gray-500 mb-3">{t('applicantsSub')}</p>
+            <div className="space-y-3">
+              {numberedApplicants.map((a, i) => (
+                <div key={i} className="border border-gray-200 border-l-4 border-l-gold rounded-lg p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="font-medium text-navy">{t('applicantLabel')}{a.num}</p>
+                    <button type="button" onClick={() => setApplicants(prev => prev.filter((_, idx) => idx !== i))}
+                      className="text-xs text-gray-500 border border-gray-300 rounded px-3 py-1.5 hover:text-red-600 hover:border-red-600">
+                      {t('applicantRemove')}
+                    </button>
                   </div>
-                  <div className="mb-3">
-                    <label className="text-xs text-gray-500 block mb-0.5">{t('applicantFeeLabel')}</label>
+                  <div className={showNameKana ? 'grid sm:grid-cols-2 gap-3' : ''}>
+                    <div>
+                      <label className="admin-label">{t('applicantNameLabel')} <span className="text-red-500 text-xs">{t('required')}</span></label>
+                      <input required className="admin-input" value={a.name} onChange={e => setApplicant(i, 'name', e.target.value)} />
+                    </div>
+                    {showNameKana && (
+                      <div>
+                        <label className="admin-label">{t('repNameKanaLabel')} <span className="text-red-500 text-xs">{t('required')}</span></label>
+                        <input required className="admin-input" pattern="[ぁ-んー\s　]+" title={t('repNameKanaLabel')}
+                          value={a.nameKana} onChange={e => setApplicant(i, 'nameKana', e.target.value)} />
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <label className="admin-label">{t('applicantFeeLabel')} <span className="text-red-500 text-xs">{t('required')}</span></label>
                     <FeeSelect value={a.fee} onChange={v => setApplicant(i, 'fee', v)} options={FEE_OPTIONS} placeholder={t('applicantFeePlaceholder')} />
                   </div>
-                  <div className="mb-3">
-                    <label className="text-xs text-gray-500 block mb-1">{t('shipModeLabel')}</label>
-                    <div className="flex gap-2">
-                      <button type="button" onClick={() => setApplicantShipMode(i, 'same')}
-                        className={`flex-1 text-xs px-3 py-2 rounded-lg border transition-colors ${a.shipMode === 'same' ? 'border-navy bg-navy/5 text-navy font-medium' : 'border-gray-200 text-gray-500 hover:border-navy/40'}`}>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="admin-label">{t('wish1Label')} <span className="text-red-500 text-xs">{t('required')}</span></label>
+                      <WishSelect value={a.wish1} onChange={v => setApplicant(i, 'wish1', v)} required placeholder={t('wishSelectPlaceholder')} />
+                    </div>
+                    <div>
+                      <label className="admin-label">{t('wish2Label')} <span className="text-gray-400 text-xs">{t('optional')}</span></label>
+                      <WishSelect value={a.wish2} onChange={v => setApplicant(i, 'wish2', v)} placeholder={t('wishSelectPlaceholder')} />
+                    </div>
+                  </div>
+                  <div>
+                    <p className="admin-label">{t('shipModeLabel')}</p>
+                    <div className="grid sm:grid-cols-2 gap-2">
+                      <button type="button" aria-pressed={a.shipMode === 'same'} onClick={() => setApplicant(i, 'shipMode', 'same')}
+                        className={`text-sm px-3 py-2.5 rounded-lg border transition-colors ${a.shipMode === 'same' ? 'border-navy bg-navy/5 text-navy font-medium' : 'border-gray-200 text-gray-500 hover:border-navy/40'}`}>
                         {t('shipModeSame')}
                       </button>
-                      <button type="button" onClick={() => setApplicantShipMode(i, 'separate')}
-                        className={`flex-1 text-xs px-3 py-2 rounded-lg border transition-colors ${a.shipMode === 'separate' ? 'border-navy bg-navy/5 text-navy font-medium' : 'border-gray-200 text-gray-500 hover:border-navy/40'}`}>
+                      <button type="button" aria-pressed={a.shipMode === 'separate'} onClick={() => setApplicant(i, 'shipMode', 'separate')}
+                        className={`text-sm px-3 py-2.5 rounded-lg border transition-colors ${a.shipMode === 'separate' ? 'border-navy bg-navy/5 text-navy font-medium' : 'border-gray-200 text-gray-500 hover:border-navy/40'}`}>
                         {t('shipModeSeparate')}
                       </button>
                     </div>
-                    {a.shipMode === 'separate' && (
-                      <p className="text-[11px] text-gray-400 mt-1">{t('shipModeSeparateHint')}</p>
-                    )}
                   </div>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    <WishSelect value={a.wish1} onChange={v => setApplicant(i, 'wish1', v)} placeholder={t('wishSelectPlaceholder')} />
-                    <WishSelect value={a.wish2} onChange={v => setApplicant(i, 'wish2', v)} placeholder={t('wishSelectPlaceholder')} />
-                  </div>
+                  {a.shipMode === 'separate' && (
+                    <div className="space-y-3">
+                      <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{t('shipModeSeparateHint')}</p>
+                      <div>
+                        <label className="admin-label">{t('postalLabel')} <span className="text-gray-400 text-xs">{t('optional')}</span></label>
+                        <input className="admin-input" placeholder={t('postalPlaceholder')} value={a.postal} onChange={e => setApplicant(i, 'postal', e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="admin-label">{t('shipAddressLabel')} <span className="text-red-500 text-xs">{t('required')}</span></label>
+                        <input required className="admin-input" placeholder={t('addressPlaceholder')} value={a.address} onChange={e => setApplicant(i, 'address', e.target.value)} />
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
+            <button type="button" onClick={() => setApplicants(prev => [...prev, emptyApplicant()])}
+              className="mt-3 w-full border-2 border-dashed border-gold text-navy rounded-lg py-3 font-medium hover:bg-navy/5 transition-colors">
+              {t('applicantAdd')}
+            </button>
           </div>
 
           {selectedFees.length > 0 && (
@@ -441,9 +449,9 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
                   </div>
                 )}
                 {separateShipments.map(({ applicant: a, shippingFee: sf }) => (
-                  <div key={a.circled} className="border-t border-white pt-2">
+                  <div key={a.num} className="border-t border-white pt-2">
                     <p className="text-xs text-navy font-medium mb-1">
-                      {t('separateShipmentLabel', { name: `${a.circled} ${a.name}` })}
+                      {t('separateShipmentLabel', { name: `${a.num} ${a.name}` })}
                     </p>
                     <p className="text-gray-500 text-xs">{a.fee} × 1{t('feeCountUnit')}</p>
                     <p className="text-gray-500 text-xs">
@@ -466,9 +474,6 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
             <textarea className="admin-input min-h-[80px]" placeholder={t('notesPlaceholder')} value={notes} onChange={e => setNotes(e.target.value)} />
           </div>
 
-          {continuationError && isContinuation && activeApplicants.length === 0 && (
-            <p role="alert" className="text-red-600 text-sm bg-red-50 p-3 rounded-lg">{t('feeContinuationError')}</p>
-          )}
           <button type="submit" className="btn-primary w-full text-center py-3">
             {t('goToConfirm')}
           </button>
