@@ -28,7 +28,7 @@ export default function RecordsCarousel({ posts, noImageLabel }: { posts: Post[]
             </div>
             <div className="p-3 flex-1 flex flex-col">
               <time className="text-[10px] text-gray-400">
-                {new Date(post.published_at ?? '').toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })}
+                {new Date(post.published_at ?? '').toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Tokyo' })}
               </time>
               <p className="text-xs text-navy font-medium mt-1 leading-snug line-clamp-2 group-hover:text-gold transition-colors">{post.title}</p>
             </div>
