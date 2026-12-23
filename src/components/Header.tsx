@@ -21,6 +21,8 @@ export default function Header() {
     { href: '/goshuin',        label: t('goshuin') },
     { href: 'https://chuzenji.official.ec/', label: t('goods'), external: true },
     { href: '/annual-events',  label: t('annualEvents') },
+    { href: '/reserve',        label: t('reserve') },
+    { href: '/apply',          label: t('apply') },
     { href: '/faq',            label: t('faq') },
     { href: '/contact',        label: t('contact') },
   ]
@@ -32,6 +34,8 @@ export default function Header() {
   }, [])
 
   const otherLocale = locale === 'ja' ? 'en' : 'ja'
+  // 英語は項目名が長く、1行に収めるためPCナビの文字と間隔を少し詰める
+  const navTextSize = locale === 'en' ? 'text-[13px]' : 'text-sm'
   const switchLocale = () => router.replace(pathname, { locale: otherLocale })
 
   return (
@@ -61,13 +65,13 @@ export default function Header() {
         </div>
 
         {/* PC ナビ */}
-        <nav className="hidden xl:flex items-center gap-4">
+        <nav className={`hidden xl:flex items-center whitespace-nowrap ${locale === 'en' ? 'gap-3' : 'gap-4'}`}>
           {navLinks.map(({ href, label, external }) => (
             external
               ? <a key={href} href={href} target="_blank" rel="noopener"
-                  className="text-white/80 hover:text-gold text-sm tracking-wide transition-colors">{label}</a>
+                  className={`text-white/80 hover:text-gold tracking-wide transition-colors ${navTextSize}`}>{label}</a>
               : <Link key={href} href={href}
-                  className="text-white/80 hover:text-gold text-sm tracking-wide transition-colors">{label}</Link>
+                  className={`text-white/80 hover:text-gold tracking-wide transition-colors ${navTextSize}`}>{label}</Link>
           ))}
           <button onClick={switchLocale}
             className="text-white/60 hover:text-gold text-xs tracking-wide border border-white/30 rounded px-2 py-1 transition-colors">
