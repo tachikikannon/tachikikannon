@@ -11,6 +11,8 @@ type Status = 'idle' | 'loading' | 'error'
 type ShipMode = 'same' | 'separate'
 type Applicant = { name: string; nameKana: string; address: string; wish1: string; wish2: string; fee: string; shipMode: ShipMode }
 
+// 「代表者様のお札」で「6人目以降のお申込み」を選んだときの値（御札の金額とは別の印）
+const CONTINUATION = 'continuation'
 const CIRCLED = ['②', '③', '④', '⑤']
 const emptyApplicant = (): Applicant => ({ name: '', nameKana: '', address: '', wish1: '', wish2: '', fee: '', shipMode: 'same' })
 
@@ -51,7 +53,11 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
   // フリガナは日本語話者向けの慣習で、外国語話者には該当しないため日本語以外では欄自体を出さない。
   const showNameKana = locale === 'ja'
   const [form, setForm] = useState({ name: '', nameKana: '', email: '', phone: '', postal: '', address: '', wish1: '', wish2: '' })
-  const [fee, setFee] = useState('')
+  const [feeChoice, setFeeChoice] = useState('')
+  // 6人目以降の追加申込：代表者様の御札は1回目で申込済みのため、御札代・お願い事に含めない
+  const isContinuation = feeChoice === CONTINUATION
+  const fee = isContinuation ? '' : feeChoice
+  const [continuationError, setContinuationError] = useState(false)
   const [applicants, setApplicants] = useState<Applicant[]>(Array.from({ length: 4 }, emptyApplicant))
   const [notes, setNotes] = useState('')
   const [step, setStep] = useState<'input' | 'confirm' | 'done'>('input')
@@ -105,6 +111,11 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
 
   function goToConfirm(e: React.FormEvent) {
     e.preventDefault()
+    if (isContinuation && activeApplicants.length === 0) {
+      setContinuationError(true)
+      return
+    }
+    setContinuationError(false)
     setStep('confirm')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -147,8 +158,8 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
       `電話番号：${form.phone}`,
       `郵便番号：${form.postal}`,
       `住所：${form.address}`,
-      `お願い事：${[form.wish1, form.wish2].filter(Boolean).join('、')}`,
-      `御札：${fee}`,
+      isContinuation ? '' : `お願い事：${[form.wish1, form.wish2].filter(Boolean).join('、')}`,
+      isContinuation ? '御札：6人目以降のお申込み（代表者様の御札は前回のお申込み分）' : `御札：${fee}`,
       `お支払い方法：代金引換（代引き）`,
       applicantLines ? `\n【申込者一覧】\n${applicantLines}` : '',
       mainLines.length ? `\n${mainLines.join('\n')}` : '',
@@ -210,9 +221,9 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
     [t('phoneLabel'), form.phone],
     ...(form.postal ? [[t('postalLabel'), form.postal] as [string, string]] : []),
     [t('addressLabel'), form.address],
-    [t('feeHeading'), fee],
-    [t('wish1Label'), gomaWishLabel(form.wish1, locale)],
-    ...(form.wish2 ? [[t('wish2Label'), gomaWishLabel(form.wish2, locale)] as [string, string]] : []),
+    [t('feeHeading'), isContinuation ? t('feeContinuation') : fee],
+    ...(!isContinuation ? [[t('wish1Label'), gomaWishLabel(form.wish1, locale)] as [string, string]] : []),
+    ...(!isContinuation && form.wish2 ? [[t('wish2Label'), gomaWishLabel(form.wish2, locale)] as [string, string]] : []),
     ...applicantRows,
     [t('subtotalLabel'), `¥${subtotal.toLocaleString()}`],
     [t('shippingTotalLabel'), `¥${shippingFeeTotal.toLocaleString()}${hasUnknownShippingFee ? t('shippingUnknownSuffix') : ''}`],
@@ -289,7 +300,10 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
           </div>
           <div className="flex gap-2 text-sm text-amber-700">
             <span className="flex-shrink-0">👥</span>
-            <p>{t.rich('noticeCapacity', { b: chunks => <strong>{chunks}</strong> })}</p>
+            <div className="space-y-2">
+              <p>{t.rich('noticeCapacity', { b: chunks => <strong>{chunks}</strong> })}</p>
+              <p>{t.rich('noticeCapacityMore', { b: chunks => <strong>{chunks}</strong> })}</p>
+            </div>
           </div>
         </div>
 
@@ -331,14 +345,25 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
                 <label key={price}
                   className={`flex flex-col items-center justify-center gap-1 rounded-xl border p-3 cursor-pointer transition-colors ${fee === price ? 'border-navy bg-navy/5' : 'border-gray-200 hover:border-navy/40'}`}>
                   <input type="radio" name="fee" required className="sr-only" value={price}
-                    checked={fee === price} onChange={() => setFee(price)} />
+                    checked={fee === price} onChange={() => setFeeChoice(price)} />
                   <span className="font-bold text-navy text-sm">{price}</span>
                   <span className="text-xs text-gray-500">{size}</span>
                 </label>
               ))}
+              <label
+                className={`col-span-2 flex flex-col items-center justify-center gap-1 rounded-xl border p-3 text-center cursor-pointer transition-colors ${isContinuation ? 'border-navy bg-navy/5' : 'border-gray-200 hover:border-navy/40'}`}>
+                <input type="radio" name="fee" required className="sr-only" value={CONTINUATION}
+                  checked={isContinuation} onChange={() => setFeeChoice(CONTINUATION)} />
+                <span className="font-bold text-navy text-sm">{t('feeContinuation')}</span>
+                <span className="text-xs text-gray-500">{t('feeContinuationSub')}</span>
+              </label>
             </div>
+            {isContinuation && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-3">{t('feeContinuationHint')}</p>
+            )}
           </div>
 
+          {!isContinuation && (
           <div className="border-t border-gray-200 pt-5">
             <p className="text-sm font-medium text-navy mb-1">{t('repWishHeading')}</p>
             <p className="text-xs text-gray-400 mb-4">{t('repWishSub')}</p>
@@ -353,6 +378,7 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
               </div>
             </div>
           </div>
+          )}
 
           <div className="border-t border-gray-200 pt-5">
             <p className="text-sm font-medium text-navy mb-1">{t('applicantsHeading')}</p>
@@ -440,6 +466,9 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
             <textarea className="admin-input min-h-[80px]" placeholder={t('notesPlaceholder')} value={notes} onChange={e => setNotes(e.target.value)} />
           </div>
 
+          {continuationError && isContinuation && activeApplicants.length === 0 && (
+            <p role="alert" className="text-red-600 text-sm bg-red-50 p-3 rounded-lg">{t('feeContinuationError')}</p>
+          )}
           <button type="submit" className="btn-primary w-full text-center py-3">
             {t('goToConfirm')}
           </button>
