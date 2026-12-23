@@ -484,17 +484,26 @@ export default function ShogatsuApplyForm({ fees: FEE_OPTIONS, shippingTiers }: 
         </div>
       </div>
 
-      {/* ECサイト確認モーダル */}
+      {/* ECサイトでのお申込み方法モーダル */}
       {showEcConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
           onClick={() => setShowEcConfirm(false)}>
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-          <div className="relative bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6"
+          <div className="relative bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-full overflow-y-auto p-6"
             onClick={e => e.stopPropagation()}>
-            <p className="font-medium text-navy text-sm mb-2">{t('ecModalTitle')}</p>
-            <p className="text-sm text-gray-700 leading-relaxed mb-6">
-              {t.rich('ecModalText', { b: chunks => <strong>{chunks}</strong> })}
-            </p>
+            <p className="font-medium text-navy text-sm mb-4">{t('ecModalTitle')}</p>
+            <ol className="space-y-3 mb-5">
+              {(['ecStep1', 'ecStep2', 'ecStep3', 'ecStep4'] as const).map((key, i) => (
+                <li key={key} className="flex gap-3 text-sm text-gray-700 leading-relaxed">
+                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-navy text-white text-xs flex items-center justify-center font-bold">{i + 1}</span>
+                  <p>{t.rich(key, { b: chunks => <strong>{chunks}</strong> })}</p>
+                </li>
+              ))}
+            </ol>
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800 leading-relaxed mb-6">
+              <p className="font-medium mb-1">{t('ecImportantLabel')}</p>
+              <p>{t('ecImportantText')}</p>
+            </div>
             <div className="flex gap-3">
               <button type="button" onClick={() => setShowEcConfirm(false)}
                 className="flex-1 py-2.5 border border-gray-300 rounded-full text-sm text-gray-600 hover:bg-gray-50 transition-colors">
