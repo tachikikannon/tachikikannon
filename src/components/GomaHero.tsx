@@ -16,7 +16,7 @@ interface GomaHeroProps {
   videoSrc?: string
 }
 
-const POSTER = '/images/chuzenji/hero/goma/goma-fire-first-frame.jpg' // 動画（hero-1.mp4）の1コマ目。別の場面だと再生開始時に画面がずれて見える
+const POSTER = '/images/chuzenji/hero/goma/goma-fire-first-frame-stable.jpg' // 動画（hero-1.mp4）の1コマ目。別の場面だと再生開始時に画面がずれて見える
 const LAKE: Record<GomaHeroMode, string> = {
   ganjitsu: '/images/chuzenji/hero/goma/lake-winter.jpg', // 霧氷の男体山（元旦用）
   normal: '/images/chuzenji/hero/goma/lake-autumn.jpg',   // 紅葉と立木観音（通常用）
