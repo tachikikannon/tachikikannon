@@ -39,7 +39,12 @@ async function adminAuthMiddleware(request: NextRequest) {
     !request.nextUrl.pathname.startsWith('/admin/login') &&
     !user
   ) {
-    return NextResponse.redirect(new URL('/admin/login', request.url))
+    const url = new URL('/admin/login', request.url)
+    // ログイン後に、開こうとしていた画面（カレンダーのリンク先の予約など）へ進めるようにする
+    if (request.nextUrl.pathname !== '/admin') {
+      url.searchParams.set('next', request.nextUrl.pathname + request.nextUrl.search)
+    }
+    return NextResponse.redirect(url)
   }
 
   // ログイン済みでも admin_profiles が無い、または停止(is_active=false)された

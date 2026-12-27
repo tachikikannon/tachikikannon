@@ -102,6 +102,7 @@ export default function AdminReservationsPage() {
   const [isEditing, setIsEditing] = useState(false)
   const [editForm, setEditForm] = useState<EditForm | null>(null)
   const [saving, setSaving] = useState(false)
+  const [linkNotice, setLinkNotice] = useState<string | null>(null)
   const loadSeq = useRef(0)
   const statusSaving = useRef(false)
 
@@ -113,12 +114,28 @@ export default function AdminReservationsPage() {
     if (seq !== loadSeq.current) return
     // 読み込みに失敗したときは、一覧を空にせず直前の表示を残す
     if (!error) setList(data ?? [])
+    openLinkedReservation(error ? null : data ?? [])
     const { data: adminData } = await supabase.from('admin_profiles').select('*').eq('is_active', true)
     setAdmins(adminData ?? [])
     const { data: categoryData } = await supabase.from('reservation_categories').select('*').order('sort_order')
     setCategories(categoryData ?? [])
   }
   useEffect(() => { load() }, [])
+
+  // Googleカレンダーの予定にあるリンク（?id=予約番号）から来たときに、その予約の詳細を開く。
+  // rows が null のときは一覧の読み込みに失敗している。
+  function openLinkedReservation(rows: Reservation[] | null) {
+    const id = new URLSearchParams(window.location.search).get('id')
+    if (!id) return
+    if (!rows) { setLinkNotice('予約を読み込めませんでした。ページを再読み込みしてください。'); return }
+    // 以後の再読み込み（保存後など）で開き直さないよう、URLから番号を外す
+    window.history.replaceState(null, '', window.location.pathname)
+    const target = rows.find(r => r.id === id)
+    if (!target) { setLinkNotice('リンク先の予約が見つかりません。削除された可能性があります。'); return }
+    setLinkNotice(null)
+    setFilter('all') // 詳細を閉じたあとの一覧にも、その予約が含まれるようにする
+    openDetail(target)
+  }
 
   function openDetail(r: Reservation | null) {
     setDetail(r)
@@ -259,6 +276,8 @@ export default function AdminReservationsPage() {
           <Link href="/admin/reservations/new" className="btn-primary text-sm px-4 py-2">＋ 新規予約登録へ</Link>
         )}
       </div>
+
+      {linkNotice && <p role="alert" className="mb-4 text-sm text-red-600">⚠ {linkNotice}</p>}
 
       {/* フィルター */}
       <div className="flex gap-2 mb-4 flex-wrap items-center">

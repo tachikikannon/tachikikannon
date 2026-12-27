@@ -124,7 +124,7 @@ function buildDescription(r: SyncRow): string {
     .join('\n')
     // 説明欄はHTMLとして解釈されるため、お客様の入力がタグとして働かないよう全角にする
     .replace(/</g, '＜').replace(/>/g, '＞')
-  return `${details}\n\n変更・キャンセルは管理画面で行ってください。\n${process.env.SITE_URL ?? ''}/admin/reservations`
+  return `${details}\n\n変更・キャンセルは管理画面で行ってください。\n${process.env.SITE_URL ?? ''}/admin/reservations?id=${r.id}`
 }
 
 // 予定の色分け。Googleカレンダーの「イベントラベル」の名前を返す。

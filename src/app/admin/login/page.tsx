@@ -24,7 +24,9 @@ function LoginForm() {
       setLoading(false)
       return
     }
-    router.push('/admin')
+    // 管理画面以外のURLへは進ませない
+    const next = searchParams.get('next')
+    router.push(next?.startsWith('/admin/') ? next : '/admin')
     router.refresh()
   }
 
