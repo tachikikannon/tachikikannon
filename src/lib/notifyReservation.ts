@@ -46,7 +46,7 @@ export async function notifyNewReservation(r: NewReservationNotice): Promise<voi
     const typeLabel = TYPE_LABELS[type] ?? type
     const typeLabelEn = TYPE_LABELS_EN[type] ?? type
     const toEmail = process.env.NOTIFY_EMAIL!
-    const adminUrl = `${process.env.SITE_URL ?? ''}/admin/reservations`
+    const adminUrl = `${process.env.SITE_URL ?? ''}/admin/reservations${id ? `?id=${id}` : ''}`
 
     const [lineResult, staffMailResult, replyResult] = await Promise.allSettled([
       sendLinePush(
