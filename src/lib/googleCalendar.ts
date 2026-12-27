@@ -12,7 +12,8 @@ import type { ReservationType } from '@/types'
 //   GOOGLE_CALENDAR_ID           「ご予約」カレンダーのID
 //   GOOGLE_SERVICE_ACCOUNT_JSON  サービスアカウントの鍵ファイル（JSON）の中身全体
 
-const SCOPE = 'https://www.googleapis.com/auth/calendar.events'
+// 予定の読み書きと、イベントラベル（色分け）の一覧を読むための権限
+const SCOPE = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendars.readonly'
 const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const TIME_ZONE = 'Asia/Tokyo'
 // 予約枠が30分刻みのため、予定の長さも30分で表示する（実際の所要時間ではない）
@@ -126,6 +127,44 @@ function buildDescription(r: SyncRow): string {
   return `${details}\n\n変更・キャンセルは管理画面で行ってください。\n${process.env.SITE_URL ?? ''}/admin/reservations`
 }
 
+// 予定の色分け。Googleカレンダーの「イベントラベル」の名前を返す。
+// 色はカレンダーの設定（ご予約 > イベントラベル）側で決まるため、色だけを変えたいときは
+// そちらで変更すればよい。ラベルの名前を変えると色が付かなくなるので、ここも合わせること。
+// （「会議」「行事関係」のラベルは予約には無く、カレンダーに手で入れる予定用）
+function labelNameFor(r: SyncRow): string {
+  const category = r.category?.name ?? ''
+  // 誰からの予約かを、内容（護摩・念珠など）より優先する
+  if (category.includes('リッツ') || r.name.includes('リッツ')) return 'リッツ'
+  if (category.includes('サンクチュアリ') || r.name.includes('サンクチュアリ')) return 'サンクチュアリコート'
+  if (category.includes('JTB') || category.includes('業者')) return '業者アクティビティー'
+  if (category.includes('団体')) return '団体予約'
+  switch (r.type) {
+    case 'prayer': return '一般祈祷'
+    case 'jyuzu': return '一般念珠'
+    case 'shakyou':
+    case 'shabutu': return '写経写仏体験'
+    case 'zazen': return '坐禅'
+    default: return 'その他'
+  }
+}
+
+type LabelIds = Map<string, string>
+
+// カレンダーに登録されているイベントラベルの「名前 → ID」を読む。
+// 読めなくても予定の登録は続ける（色が付かないだけにとどめる）。
+async function loadLabelIds(config: Config, token: string): Promise<LabelIds> {
+  try {
+    const res = await callApi(config, token, 'GET', '?fields=labelProperties')
+    if (!res.ok) throw new Error(`labels ${res.status}: ${await res.text()}`)
+    const data = await res.json() as { labelProperties?: { eventLabels?: { id: string; name?: string }[] } }
+    const labels = data.labelProperties?.eventLabels ?? []
+    return new Map(labels.flatMap(l => l.name?.trim() ? [[l.name.trim(), l.id] as const] : []))
+  } catch (err) {
+    console.error('[googleCalendar] ラベルを読み取れないため、色分けせずに反映します:', err)
+    return new Map()
+  }
+}
+
 function buildEvent(r: SyncRow) {
   const isFixed = r.status === 'confirmed' || r.status === 'completed'
   const label = `${reservationTypeLabel(r.type, r.goma_purpose)} ${r.party_size}名 ${r.name}`.trim()
@@ -174,7 +213,7 @@ async function callApi(config: Config, token: string, method: string, path: stri
 
 async function sendRequest(config: Config, token: string, method: string, path: string, body?: object) {
   return fetch(
-    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(config.calendarId)}/events${path}`,
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(config.calendarId)}${path}`,
     {
       method,
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -185,22 +224,27 @@ async function sendRequest(config: Config, token: string, method: string, path: 
 }
 
 async function removeEvent(config: Config, token: string, reservationId: string) {
-  const res = await callApi(config, token, 'DELETE', `/${eventIdFor(reservationId)}`)
+  const res = await callApi(config, token, 'DELETE', `/events/${eventIdFor(reservationId)}`)
   // 404・410 は「もともと無い・削除済み」なので成功扱い
   if (!res.ok && res.status !== 404 && res.status !== 410) {
     throw new Error(`delete ${res.status}: ${await res.text()}`)
   }
 }
 
-async function applyRow(config: Config, token: string, row: SyncRow) {
+async function applyRow(config: Config, token: string, labelIds: LabelIds, row: SyncRow) {
   if (row.status === 'cancelled') return removeEvent(config, token, row.id)
   const id = eventIdFor(row.id)
-  const event = buildEvent(row)
-  let res = await callApi(config, token, 'PATCH', `/${id}`, event)
+  const labelName = labelNameFor(row)
+  const eventLabelId = labelIds.get(labelName)
+  if (!eventLabelId && labelIds.size > 0) console.error('[googleCalendar] ラベルが見つかりません:', labelName)
+  const event = eventLabelId ? { ...buildEvent(row), eventLabelId } : buildEvent(row)
+  // ラベルを指定するときだけ付ける（付けて指定しないと、既存のラベルが外れるため）
+  const query = eventLabelId ? '?eventLabelVersion=1' : ''
+  let res = await callApi(config, token, 'PATCH', `/events/${id}${query}`, event)
   if (res.status === 404) {
-    res = await callApi(config, token, 'POST', '', { ...event, id })
+    res = await callApi(config, token, 'POST', `/events${query}`, { ...event, id })
     // ほぼ同時に別の処理が登録した場合
-    if (res.status === 409) res = await callApi(config, token, 'PATCH', `/${id}`, event)
+    if (res.status === 409) res = await callApi(config, token, 'PATCH', `/events/${id}${query}`, event)
   }
   if (!res.ok) throw new Error(`upsert ${res.status}: ${await res.text()}`)
 }
@@ -215,7 +259,7 @@ export async function syncReservationToCalendar(reservationId: string): Promise<
       .from('reservations').select(SYNC_COLUMNS).eq('id', reservationId).maybeSingle()
     if (error) throw new Error(error.message)
     const token = await getAccessToken(config)
-    if (data) await applyRow(config, token, data as unknown as SyncRow)
+    if (data) await applyRow(config, token, await loadLabelIds(config, token), data as unknown as SyncRow)
     else await removeEvent(config, token, reservationId)
     return { ok: true, count: 1 }
   } catch (err) {
@@ -236,10 +280,11 @@ export async function syncUpcomingReservationsToCalendar(): Promise<CalendarSync
     if (error) throw new Error(error.message)
     const rows = (data ?? []) as unknown as SyncRow[]
     const token = await getAccessToken(config)
+    const labelIds = await loadLabelIds(config, token)
     // Google側の回数制限にかからないよう、少しずつ送る
     for (let i = 0; i < rows.length; i += 2) {
       const chunk = rows.slice(i, i + 2)
-      const results = await Promise.allSettled(chunk.map(r => applyRow(config, token, r)))
+      const results = await Promise.allSettled(chunk.map(r => applyRow(config, token, labelIds, r)))
       results.forEach((result, j) => {
         if (result.status === 'fulfilled') { count++; return }
         failed++
