@@ -95,21 +95,21 @@ export default function OtherEventForm({ event, initialDate, onClose, onSaved }:
           </label>
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500 w-10">始まり</span>
-              <input type="date" aria-label="始まりの日" className="admin-input" value={form.startDate}
+              <span className="text-xs text-gray-500 w-10 shrink-0 whitespace-nowrap">始まり</span>
+              <input type="date" aria-label="始まりの日" className="admin-input min-w-0" value={form.startDate}
                 onChange={e => {
                   const startDate = e.target.value
                   // 1日だけの予定なら、終わりの日も一緒に動かす
                   set({ startDate, ...(form.endDate === form.startDate || form.endDate < startDate ? { endDate: startDate } : {}) })
                 }} />
-              {!allDay && <input type="time" aria-label="始まりの時間" className="admin-input" value={form.time ?? ''}
+              {!allDay && <input type="time" aria-label="始まりの時間" className="admin-input min-w-0" value={form.time ?? ''}
                 onChange={e => set({ time: e.target.value })} />}
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500 w-10">終わり</span>
-              <input type="date" aria-label="終わりの日" className="admin-input" value={form.endDate}
+              <span className="text-xs text-gray-500 w-10 shrink-0 whitespace-nowrap">終わり</span>
+              <input type="date" aria-label="終わりの日" className="admin-input min-w-0" value={form.endDate}
                 onChange={e => set({ endDate: e.target.value })} />
-              {!allDay && <input type="time" aria-label="終わりの時間" className="admin-input" value={form.endTime ?? ''}
+              {!allDay && <input type="time" aria-label="終わりの時間" className="admin-input min-w-0" value={form.endTime ?? ''}
                 onChange={e => set({ endTime: e.target.value })} />}
             </div>
           </div>
