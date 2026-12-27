@@ -89,6 +89,7 @@ export default function AdminReservationSchedulePage() {
   const [saving, setSaving] = useState(false)
   const [calendarSyncing, setCalendarSyncing] = useState(false)
   const [calendarNotice, setCalendarNotice] = useState<string | null>(null)
+  const [calendarSkipped, setCalendarSkipped] = useState<{ title: string; date: string; reason: string }[]>([])
   const loadSeq = useRef(0)
   const statusSaving = useRef(false)
 
@@ -233,6 +234,7 @@ export default function AdminReservationSchedulePage() {
   async function syncCalendar() {
     setCalendarSyncing(true)
     setCalendarNotice(null)
+    setCalendarSkipped([])
     try {
       const res = await fetch('/api/calendar/sync', {
         method: 'POST',
@@ -240,7 +242,11 @@ export default function AdminReservationSchedulePage() {
         body: JSON.stringify({ all: true }),
       })
       const data = await res.json()
-      if (data.ok) setCalendarNotice(`今日以降の予約${data.count}件をGoogleカレンダーに反映しました`)
+      const imported = data.imported as { ok: boolean; imported: number; skipped: { title: string; date: string; reason: string }[] } | undefined
+      setCalendarSkipped(imported?.skipped ?? [])
+      if (imported?.imported) load()
+      if (data.ok && imported?.ok === false) setCalendarNotice('Googleカレンダーの予定に、取り込めなかったものがあります。もう一度お試しください')
+      else if (data.ok) setCalendarNotice(`今日以降の予約${data.count}件をGoogleカレンダーに反映しました（カレンダーから新しく取り込んだ予約：${imported?.imported ?? 0}件）`)
       else if (data.reason === 'not_configured') setCalendarNotice('Googleカレンダー連携の初期設定がまだ済んでいません')
       else setCalendarNotice(`Googleカレンダーに反映できなかった予約があります（成功${data.count ?? 0}件・失敗${data.failed ?? 0}件）`)
     } catch {
@@ -290,12 +296,20 @@ export default function AdminReservationSchedulePage() {
           {canEdit && (
             <button onClick={syncCalendar} disabled={calendarSyncing}
               className="px-3 py-1.5 rounded border bg-white text-xs hover:bg-gray-50 disabled:opacity-50">
-              {calendarSyncing ? '反映中…' : 'Googleカレンダーに反映'}
+              {calendarSyncing ? '同期中…' : 'Googleカレンダーと同期'}
             </button>
           )}
         </div>
       </div>
       {calendarNotice && <p role="status" className="mb-4 text-sm text-gray-600">{calendarNotice}</p>}
+      {calendarSkipped.length > 0 && (
+        <div role="alert" className="mb-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
+          <p className="font-medium">予約に取り込まなかったカレンダーの予定があります</p>
+          <ul className="list-disc pl-5 mt-1 space-y-0.5">
+            {calendarSkipped.map((s, i) => <li key={i}>{s.date}「{s.title}」：{s.reason}</li>)}
+          </ul>
+        </div>
+      )}
 
       {/* 凡例 */}
       <div className="flex flex-wrap gap-3 mb-4 text-xs text-gray-500">

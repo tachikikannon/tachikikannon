@@ -1,10 +1,11 @@
 import 'server-only'
-import { createSign } from 'node:crypto'
+import { createHash, createSign } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { nowInJST, parseSlotMinutes, reservationTypeLabel, toDateStr } from '@/lib/reservationSlots'
 import type { ReservationType } from '@/types'
 
-// 予約をGoogleカレンダー（立木観音の「ご予約」）へ反映する。ホームページ → カレンダーの片方向。
+// 予約をGoogleカレンダー（立木観音の「ご予約」）へ反映する（ホームページ → カレンダー）。
+// 反対向き（カレンダーに直接入れた予定の取り込み）は googleCalendarImport.ts。
 // 件名に種別・人数・お名前、説明欄に連絡先・備考など予約の全情報を載せる（お寺の希望による）。
 // お客様の個人情報が入るため、このカレンダーは一般公開しないこと。
 //
@@ -18,7 +19,7 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const TIME_ZONE = 'Asia/Tokyo'
 // 予約枠が30分刻みのため、予定の長さも30分で表示する（実際の所要時間ではない）
 const EVENT_MINUTES = 30
-const SYNC_COLUMNS = 'id,type,date,time_slot,name,name_kana,phone,email,party_size,notes,status,goma_purpose,locale,created_at,'
+export const SYNC_COLUMNS = 'id,type,date,time_slot,name,name_kana,phone,email,party_size,notes,status,goma_purpose,locale,created_at,'
   + 'category:reservation_categories!category_id(name),assignee:admin_profiles!assigned_admin_id(name)'
 
 const STATUS_LABELS: Record<string, string> = {
@@ -26,7 +27,7 @@ const STATUS_LABELS: Record<string, string> = {
   confirmed: '予約確定', completed: '完了', cancelled: 'キャンセル',
 }
 
-type SyncRow = {
+export type SyncRow = {
   id: string
   type: ReservationType
   date: string
@@ -51,7 +52,7 @@ export type CalendarSyncResult =
   | { ok: true; count: number }
   | { ok: false; reason: 'not_configured' | 'failed'; count: number; failed: number }
 
-function getConfig(): Config | null {
+export function getConfig(): Config | null {
   const calendarId = process.env.GOOGLE_CALENDAR_ID?.trim()
   const json = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim()
   if (!calendarId || !json) return null
@@ -66,7 +67,7 @@ function getConfig(): Config | null {
   }
 }
 
-async function getAccessToken(config: Config): Promise<string> {
+export async function getAccessToken(config: Config): Promise<string> {
   const now = Math.floor(Date.now() / 1000)
   const encode = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url')
   const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({
@@ -152,7 +153,7 @@ type LabelIds = Map<string, string>
 
 // カレンダーに登録されているイベントラベルの「名前 → ID」を読む。
 // 読めなくても予定の登録は続ける（色が付かないだけにとどめる）。
-async function loadLabelIds(config: Config, token: string): Promise<LabelIds> {
+export async function loadLabelIds(config: Config, token: string): Promise<LabelIds> {
   try {
     const res = await callApi(config, token, 'GET', '?fields=labelProperties')
     if (!res.ok) throw new Error(`labels ${res.status}: ${await res.text()}`)
@@ -203,7 +204,7 @@ async function isRetryable(res: Response): Promise<boolean> {
 }
 
 // 回数制限・一時的な障害のときは、1・2・4・8秒と間隔を空けて送り直す
-async function callApi(config: Config, token: string, method: string, path: string, body?: object) {
+export async function callApi(config: Config, token: string, method: string, path: string, body?: object) {
   for (let attempt = 1; ; attempt++) {
     const res = await sendRequest(config, token, method, path, body)
     if (attempt >= MAX_ATTEMPTS || !(await isRetryable(res))) return res
@@ -223,15 +224,70 @@ async function sendRequest(config: Config, token: string, method: string, path: 
   )
 }
 
+// カレンダーから取り込んだ予約は、職員が入れた元の予定をそのまま使う。
+// その予定には、この名前の印（予約番号）が付いている。
+export const LINK_PROPERTY = 'reservationId'
+
+export type CalendarEvent = {
+  id: string
+  status?: string
+  summary?: string
+  description?: string
+  updated?: string
+  eventType?: string
+  eventLabelId?: string
+  recurrence?: string[]
+  recurringEventId?: string
+  start?: { date?: string; dateTime?: string }
+  end?: { date?: string; dateTime?: string }
+  extendedProperties?: { private?: Record<string, string> }
+}
+
+// ホームページ側から作った予定かどうか（eventIdFor の形）
+export function isReservationEventId(eventId: string): boolean {
+  return /^r[0-9a-f]{32}$/.test(eventId)
+}
+
+// 取り込む予定のIDから、予約番号（UUID）を決める。同じ予定からは必ず同じ番号になる
+export function reservationIdFor(eventId: string): string {
+  const h = createHash('sha256').update(`calendar-event:${eventId}`).digest('hex')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`
+}
+
+async function findLinkedEvent(config: Config, token: string, reservationId: string): Promise<CalendarEvent | null> {
+  const query = new URLSearchParams({
+    privateExtendedProperty: `${LINK_PROPERTY}=${reservationId}`, timeZone: TIME_ZONE,
+  })
+  const res = await callApi(config, token, 'GET', `/events?${query}`)
+  if (!res.ok) throw new Error(`find ${res.status}: ${await res.text()}`)
+  const { items } = await res.json() as { items?: CalendarEvent[] }
+  // 予定をコピーすると印も写ることがあるため、番号が予定のIDと合うものだけを使う
+  return items?.find(e => reservationIdFor(e.id) === reservationId) ?? null
+}
+
 async function removeEvent(config: Config, token: string, reservationId: string) {
-  const res = await callApi(config, token, 'DELETE', `/events/${eventIdFor(reservationId)}`)
+  let res = await callApi(config, token, 'DELETE', `/events/${eventIdFor(reservationId)}`)
+  if (res.status === 404) {
+    const linked = await findLinkedEvent(config, token, reservationId)
+    if (linked) res = await callApi(config, token, 'DELETE', `/events/${linked.id}`)
+  }
   // 404・410 は「もともと無い・削除済み」なので成功扱い
   if (!res.ok && res.status !== 404 && res.status !== 410) {
     throw new Error(`delete ${res.status}: ${await res.text()}`)
   }
 }
 
-async function applyRow(config: Config, token: string, labelIds: LabelIds, row: SyncRow) {
+// 取り込んだ予定には印を付け、職員が決めた予定の長さ（10:00〜11:00など）を保つ
+function buildLinkedEvent(event: ReturnType<typeof buildEvent>, linked: CalendarEvent, reservationId: string) {
+  const extendedProperties = { private: { [LINK_PROPERTY]: reservationId } }
+  const length = Date.parse(linked.end?.dateTime ?? '') - Date.parse(linked.start?.dateTime ?? '')
+  if (!event.start.dateTime || !(length > 0)) return { ...event, extendedProperties }
+  const end = new Date(Date.parse(`${event.start.dateTime}+09:00`) + length)
+  return { ...event, extendedProperties, end: { date: null, dateTime: end.toISOString(), timeZone: TIME_ZONE } }
+}
+
+// linkTo: カレンダーから取り込んだときの、元の予定
+export async function applyRow(config: Config, token: string, labelIds: LabelIds, row: SyncRow, linkTo?: CalendarEvent) {
   if (row.status === 'cancelled') return removeEvent(config, token, row.id)
   const id = eventIdFor(row.id)
   const labelName = labelNameFor(row)
@@ -240,8 +296,16 @@ async function applyRow(config: Config, token: string, labelIds: LabelIds, row: 
   const event = eventLabelId ? { ...buildEvent(row), eventLabelId } : buildEvent(row)
   // ラベルを指定するときだけ付ける（付けて指定しないと、既存のラベルが外れるため）
   const query = eventLabelId ? '?eventLabelVersion=1' : ''
-  let res = await callApi(config, token, 'PATCH', `/events/${id}${query}`, event)
-  if (res.status === 404) {
+  const patchLinked = (linked: CalendarEvent) =>
+    callApi(config, token, 'PATCH', `/events/${linked.id}${query}`, buildLinkedEvent(event, linked, row.id))
+
+  let res = linkTo
+    ? await patchLinked(linkTo)
+    : await callApi(config, token, 'PATCH', `/events/${id}${query}`, event)
+  const linked = !linkTo && res.status === 404 ? await findLinkedEvent(config, token, row.id) : null
+  if (linked) {
+    res = await patchLinked(linked)
+  } else if (!linkTo && res.status === 404) {
     res = await callApi(config, token, 'POST', `/events${query}`, { ...event, id })
     // ほぼ同時に別の処理が登録した場合
     if (res.status === 409) res = await callApi(config, token, 'PATCH', `/events/${id}${query}`, event)
