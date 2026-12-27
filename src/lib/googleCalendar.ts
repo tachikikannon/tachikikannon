@@ -5,7 +5,8 @@ import { nowInJST, parseSlotMinutes, reservationTypeLabel, toDateStr } from '@/l
 import type { ReservationType } from '@/types'
 
 // 予約をGoogleカレンダー（立木観音の「ご予約」）へ反映する。ホームページ → カレンダーの片方向。
-// カレンダーは複数人で共有するため、お客様の氏名・連絡先・備考は載せない（管理画面で確認する）。
+// 件名に種別・人数・お名前、説明欄に連絡先・備考など予約の全情報を載せる（お寺の希望による）。
+// お客様の個人情報が入るため、このカレンダーは一般公開しないこと。
 //
 // 必要な環境変数（未設定の間は何もしない。予約の動作には影響しない）
 //   GOOGLE_CALENDAR_ID           「ご予約」カレンダーのID
@@ -16,16 +17,31 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const TIME_ZONE = 'Asia/Tokyo'
 // 予約枠が30分刻みのため、予定の長さも30分で表示する（実際の所要時間ではない）
 const EVENT_MINUTES = 30
-const SYNC_COLUMNS = 'id,type,date,time_slot,party_size,status,goma_purpose'
+const SYNC_COLUMNS = 'id,type,date,time_slot,name,name_kana,phone,email,party_size,notes,status,goma_purpose,locale,created_at,'
+  + 'category:reservation_categories!category_id(name),assignee:admin_profiles!assigned_admin_id(name)'
+
+const STATUS_LABELS: Record<string, string> = {
+  unconfirmed: '未確認', pending: '未確認', provisional: '仮予約', in_progress: '対応中',
+  confirmed: '予約確定', completed: '完了', cancelled: 'キャンセル',
+}
 
 type SyncRow = {
   id: string
   type: ReservationType
   date: string
   time_slot: string
+  name: string
+  name_kana: string | null
+  phone: string | null
+  email: string | null
   party_size: number
+  notes: string | null
   status: string
   goma_purpose: string | null
+  locale: string | null
+  created_at: string
+  category: { name: string } | null
+  assignee: { name: string | null } | null
 }
 
 type Config = { calendarId: string; clientEmail: string; privateKey: string }
@@ -80,9 +96,39 @@ function addDay(date: string): string {
   return toDateStr(d)
 }
 
+// 予定の説明欄。空の項目は行ごと省く。
+function buildDescription(r: SyncRow): string {
+  const receivedAt = new Date(r.created_at).toLocaleString('ja-JP', {
+    timeZone: TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit',
+  })
+  const rows: [string, string | null | undefined][] = [
+    ['状態', STATUS_LABELS[r.status] ?? r.status],
+    ['お名前', r.name],
+    ['フリガナ', r.name_kana],
+    ['電話番号', r.phone],
+    ['メール', r.email],
+    ['内容', reservationTypeLabel(r.type, r.goma_purpose)],
+    ['日時', `${r.date} ${r.time_slot}`],
+    ['人数', `${r.party_size}名`],
+    ['備考', r.notes],
+    ['区分', r.category?.name],
+    ['担当者', r.assignee?.name],
+    ['言語', r.locale === 'en' ? '英語フォームからの予約' : null],
+    ['受付日時', receivedAt],
+    ['予約番号', r.id],
+  ]
+  const details = rows
+    .filter(([, value]) => value?.trim())
+    .map(([label, value]) => `${label}：${value!.trim()}`)
+    .join('\n')
+    // 説明欄はHTMLとして解釈されるため、お客様の入力がタグとして働かないよう全角にする
+    .replace(/</g, '＜').replace(/>/g, '＞')
+  return `${details}\n\n変更・キャンセルは管理画面で行ってください。\n${process.env.SITE_URL ?? ''}/admin/reservations`
+}
+
 function buildEvent(r: SyncRow) {
   const isFixed = r.status === 'confirmed' || r.status === 'completed'
-  const label = `${reservationTypeLabel(r.type, r.goma_purpose)} ${r.party_size}名`
+  const label = `${reservationTypeLabel(r.type, r.goma_purpose)} ${r.party_size}名 ${r.name}`.trim()
   const prefix = isFixed ? '' : '【仮】'
   const minutes = parseSlotMinutes(r.time_slot)
   const clock = (m: number) =>
@@ -104,7 +150,7 @@ function buildEvent(r: SyncRow) {
     ...time,
     status: 'confirmed', // 予定そのものの状態。一度消した予定を復活させるためにも必要
     summary: minutes === null ? `${prefix}${r.time_slot} ${label}` : `${prefix}${label}`,
-    description: `ホームページの予約管理から自動で登録された予定です。\n変更・キャンセルは管理画面で行ってください。\n${process.env.SITE_URL ?? ''}/admin/reservations`,
+    description: buildDescription(r),
   }
 }
 
@@ -169,7 +215,7 @@ export async function syncReservationToCalendar(reservationId: string): Promise<
       .from('reservations').select(SYNC_COLUMNS).eq('id', reservationId).maybeSingle()
     if (error) throw new Error(error.message)
     const token = await getAccessToken(config)
-    if (data) await applyRow(config, token, data as SyncRow)
+    if (data) await applyRow(config, token, data as unknown as SyncRow)
     else await removeEvent(config, token, reservationId)
     return { ok: true, count: 1 }
   } catch (err) {
@@ -188,7 +234,7 @@ export async function syncUpcomingReservationsToCalendar(): Promise<CalendarSync
     const { data, error } = await createAdminClient()
       .from('reservations').select(SYNC_COLUMNS).gte('date', toDateStr(nowInJST())).order('date')
     if (error) throw new Error(error.message)
-    const rows = (data ?? []) as SyncRow[]
+    const rows = (data ?? []) as unknown as SyncRow[]
     const token = await getAccessToken(config)
     // Google側の回数制限にかからないよう、少しずつ送る
     for (let i = 0; i < rows.length; i += 2) {

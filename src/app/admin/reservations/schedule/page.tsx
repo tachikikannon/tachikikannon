@@ -216,12 +216,14 @@ export default function AdminReservationSchedulePage() {
 
   async function updateAssignee(id: string, assigned_admin_id: string) {
     await supabase.from('reservations').update({ assigned_admin_id: assigned_admin_id || null }).eq('id', id)
+    requestCalendarSync(id)
     load()
     if (detail?.id === id) setDetail(d => d ? { ...d, assigned_admin_id: assigned_admin_id || null } : d)
   }
 
   async function updateCategory(id: string, category_id: string) {
     await supabase.from('reservations').update({ category_id: category_id || null }).eq('id', id)
+    requestCalendarSync(id)
     load()
     if (detail?.id === id) setDetail(d => d ? { ...d, category_id: category_id || null } : d)
   }
