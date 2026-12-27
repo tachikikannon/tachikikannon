@@ -1,6 +1,7 @@
 import { NextResponse, after } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { notifyNewReservation } from '@/lib/notifyReservation'
+import { syncReservationToCalendar } from '@/lib/googleCalendar'
 
 // Web予約フォーム（/reserve）の送信窓口。
 // 以前はブラウザ側で「予約の保存」と「通知（メール・LINE・自動返信）の依頼」を
@@ -74,7 +75,10 @@ export async function POST(req: Request) {
   }
 
   // 通知は応答を返したあとも最後まで実行される（お客様が画面を閉じても止まらない）
-  after(() => notifyNewReservation(reservation))
+  after(() => Promise.all([
+    notifyNewReservation(reservation),
+    syncReservationToCalendar(id),
+  ]))
 
   return NextResponse.json({ ok: true, id })
 }

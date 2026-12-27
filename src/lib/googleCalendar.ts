@@ -1,0 +1,190 @@
+import 'server-only'
+import { createSign } from 'node:crypto'
+import { createAdminClient } from '@/lib/supabase-admin'
+import { nowInJST, parseSlotMinutes, reservationTypeLabel, toDateStr } from '@/lib/reservationSlots'
+import type { ReservationType } from '@/types'
+
+// 予約をGoogleカレンダー（立木観音の「ご予約」）へ反映する。ホームページ → カレンダーの片方向。
+// カレンダーは複数人で共有するため、お客様の氏名・連絡先・備考は載せない（管理画面で確認する）。
+//
+// 必要な環境変数（未設定の間は何もしない。予約の動作には影響しない）
+//   GOOGLE_CALENDAR_ID           「ご予約」カレンダーのID
+//   GOOGLE_SERVICE_ACCOUNT_JSON  サービスアカウントの鍵ファイル（JSON）の中身全体
+
+const SCOPE = 'https://www.googleapis.com/auth/calendar.events'
+const TOKEN_URL = 'https://oauth2.googleapis.com/token'
+const TIME_ZONE = 'Asia/Tokyo'
+// 予約枠が30分刻みのため、予定の長さも30分で表示する（実際の所要時間ではない）
+const EVENT_MINUTES = 30
+const SYNC_COLUMNS = 'id,type,date,time_slot,party_size,status,goma_purpose'
+
+type SyncRow = {
+  id: string
+  type: ReservationType
+  date: string
+  time_slot: string
+  party_size: number
+  status: string
+  goma_purpose: string | null
+}
+
+type Config = { calendarId: string; clientEmail: string; privateKey: string }
+
+export type CalendarSyncResult =
+  | { ok: true; count: number }
+  | { ok: false; reason: 'not_configured' | 'failed'; count: number; failed: number }
+
+function getConfig(): Config | null {
+  const calendarId = process.env.GOOGLE_CALENDAR_ID?.trim()
+  const json = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim()
+  if (!calendarId || !json) return null
+  try {
+    const key = JSON.parse(json) as { client_email?: string; private_key?: string }
+    if (!key.client_email || !key.private_key) throw new Error('missing fields')
+    return { calendarId, clientEmail: key.client_email, privateKey: key.private_key }
+  } catch {
+    // 鍵の中身がログに出ないよう、エラーの詳細は出力しない
+    console.error('[googleCalendar] GOOGLE_SERVICE_ACCOUNT_JSON を読み取れません')
+    return null
+  }
+}
+
+async function getAccessToken(config: Config): Promise<string> {
+  const now = Math.floor(Date.now() / 1000)
+  const encode = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url')
+  const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({
+    iss: config.clientEmail, scope: SCOPE, aud: TOKEN_URL, iat: now, exp: now + 3600,
+  })}`
+  const signature = createSign('RSA-SHA256').update(unsigned).sign(config.privateKey, 'base64url')
+  const res = await fetch(TOKEN_URL, {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: `${unsigned}.${signature}`,
+    }),
+    cache: 'no-store',
+  })
+  if (!res.ok) throw new Error(`token ${res.status}: ${await res.text()}`)
+  return ((await res.json()) as { access_token: string }).access_token
+}
+
+// 予約番号から予定のIDを決める。同じ予約は必ず同じ予定になり、二重に登録されない。
+// （予定IDに使える文字は 0-9 と a-v のみのため、ハイフンを除く）
+function eventIdFor(reservationId: string): string {
+  return `r${reservationId.replace(/-/g, '').toLowerCase()}`
+}
+
+function addDay(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
+  return toDateStr(d)
+}
+
+function buildEvent(r: SyncRow) {
+  const isFixed = r.status === 'confirmed' || r.status === 'completed'
+  const label = `${reservationTypeLabel(r.type, r.goma_purpose)} ${r.party_size}名`
+  const prefix = isFixed ? '' : '【仮】'
+  const minutes = parseSlotMinutes(r.time_slot)
+  const clock = (m: number) =>
+    `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`
+
+  // 「午前」「午後」の枠は時刻が決まっていないため、終日の予定にして件名に枠を書く。
+  // 時刻指定⇔終日の変更に対応するため、使わないほうの項目は明示的に null にする。
+  const time = minutes === null
+    ? {
+        start: { date: r.date, dateTime: null, timeZone: null },
+        end: { date: addDay(r.date), dateTime: null, timeZone: null },
+      }
+    : {
+        start: { date: null, dateTime: `${r.date}T${clock(minutes)}`, timeZone: TIME_ZONE },
+        end: { date: null, dateTime: `${r.date}T${clock(minutes + EVENT_MINUTES)}`, timeZone: TIME_ZONE },
+      }
+
+  return {
+    ...time,
+    status: 'confirmed', // 予定そのものの状態。一度消した予定を復活させるためにも必要
+    summary: minutes === null ? `${prefix}${r.time_slot} ${label}` : `${prefix}${label}`,
+    description: `ホームページの予約管理から自動で登録された予定です。\n変更・キャンセルは管理画面で行ってください。\n${process.env.SITE_URL ?? ''}/admin/reservations`,
+  }
+}
+
+async function callApi(config: Config, token: string, method: string, path: string, body?: object) {
+  return fetch(
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(config.calendarId)}/events${path}`,
+    {
+      method,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: 'no-store',
+    }
+  )
+}
+
+async function removeEvent(config: Config, token: string, reservationId: string) {
+  const res = await callApi(config, token, 'DELETE', `/${eventIdFor(reservationId)}`)
+  // 404・410 は「もともと無い・削除済み」なので成功扱い
+  if (!res.ok && res.status !== 404 && res.status !== 410) {
+    throw new Error(`delete ${res.status}: ${await res.text()}`)
+  }
+}
+
+async function applyRow(config: Config, token: string, row: SyncRow) {
+  if (row.status === 'cancelled') return removeEvent(config, token, row.id)
+  const id = eventIdFor(row.id)
+  const event = buildEvent(row)
+  let res = await callApi(config, token, 'PATCH', `/${id}`, event)
+  if (res.status === 404) {
+    res = await callApi(config, token, 'POST', '', { ...event, id })
+    // ほぼ同時に別の処理が登録した場合
+    if (res.status === 409) res = await callApi(config, token, 'PATCH', `/${id}`, event)
+  }
+  if (!res.ok) throw new Error(`upsert ${res.status}: ${await res.text()}`)
+}
+
+// 予約1件の最新の状態をカレンダーに合わせる。予約が無い（削除済み）・キャンセルなら予定を消す。
+// 例外は投げない（予約の登録・変更を失敗扱いにしないため。失敗はVercelのログに残る）。
+export async function syncReservationToCalendar(reservationId: string): Promise<CalendarSyncResult> {
+  const config = getConfig()
+  if (!config) return { ok: false, reason: 'not_configured', count: 0, failed: 0 }
+  try {
+    const { data, error } = await createAdminClient()
+      .from('reservations').select(SYNC_COLUMNS).eq('id', reservationId).maybeSingle()
+    if (error) throw new Error(error.message)
+    const token = await getAccessToken(config)
+    if (data) await applyRow(config, token, data as SyncRow)
+    else await removeEvent(config, token, reservationId)
+    return { ok: true, count: 1 }
+  } catch (err) {
+    console.error('[googleCalendar] sync failed:', reservationId, err)
+    return { ok: false, reason: 'failed', count: 0, failed: 1 }
+  }
+}
+
+// 今日以降の予約をまとめて反映する（初回の取り込み、反映漏れの修復用）。
+export async function syncUpcomingReservationsToCalendar(): Promise<CalendarSyncResult> {
+  const config = getConfig()
+  if (!config) return { ok: false, reason: 'not_configured', count: 0, failed: 0 }
+  let count = 0
+  let failed = 0
+  try {
+    const { data, error } = await createAdminClient()
+      .from('reservations').select(SYNC_COLUMNS).gte('date', toDateStr(nowInJST())).order('date')
+    if (error) throw new Error(error.message)
+    const rows = (data ?? []) as SyncRow[]
+    const token = await getAccessToken(config)
+    // Google側の回数制限にかからないよう、少しずつ送る
+    for (let i = 0; i < rows.length; i += 4) {
+      const chunk = rows.slice(i, i + 4)
+      const results = await Promise.allSettled(chunk.map(r => applyRow(config, token, r)))
+      results.forEach((result, j) => {
+        if (result.status === 'fulfilled') { count++; return }
+        failed++
+        console.error('[googleCalendar] sync failed:', chunk[j].id, result.reason)
+      })
+    }
+  } catch (err) {
+    console.error('[googleCalendar] bulk sync failed:', err)
+    return { ok: false, reason: 'failed', count, failed }
+  }
+  return failed === 0 ? { ok: true, count } : { ok: false, reason: 'failed', count, failed }
+}

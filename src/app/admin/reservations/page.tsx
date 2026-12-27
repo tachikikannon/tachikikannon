@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase'
 import { useAdminProfile } from '@/lib/useAdminProfile'
 import { getTimeSlots, reservationTypeLabel, GOMA_PURPOSE_OPTIONS } from '@/lib/reservationSlots'
 import { updateReservationStatus } from '@/lib/reservationStatus'
+import { requestCalendarSync } from '@/lib/requestCalendarSync'
 import type { AdminProfile, Reservation, ReservationCategory, ReservationStatus } from '@/types'
 
 type EditForm = {
@@ -159,6 +160,7 @@ export default function AdminReservationsPage() {
     }).eq('id', detail.id)
     setSaving(false)
     if (error) { alert('保存に失敗しました：' + error.message); return }
+    requestCalendarSync(detail.id)
     setIsEditing(false)
     setDetail(d => d ? { ...d, ...editForm, notes: editForm.notes || null } : d)
     setEditForm(null)
@@ -225,6 +227,7 @@ export default function AdminReservationsPage() {
     const { data, error } = await supabase.from('reservations').delete().eq('id', id).select('id')
     if (error) { alert('削除に失敗しました：' + error.message); return }
     if (!data || data.length === 0) { alert('削除できませんでした（権限がない可能性があります）。管理者にご確認ください。'); return }
+    requestCalendarSync(id)
     setDetail(null)
     load()
   }

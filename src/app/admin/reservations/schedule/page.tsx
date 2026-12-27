@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase'
 import { useAdminProfile } from '@/lib/useAdminProfile'
 import { getTimeSlots, nowInJST, reservationTypeLabel, GOMA_PURPOSE_OPTIONS } from '@/lib/reservationSlots'
 import { updateReservationStatus } from '@/lib/reservationStatus'
+import { requestCalendarSync } from '@/lib/requestCalendarSync'
 import NewReservationForm from '@/components/admin/NewReservationForm'
 import type { AdminProfile, Reservation, ReservationCategory, ReservationStatus } from '@/types'
 
@@ -86,6 +87,8 @@ export default function AdminReservationSchedulePage() {
   const [isEditing, setIsEditing] = useState(false)
   const [editForm, setEditForm] = useState<EditForm | null>(null)
   const [saving, setSaving] = useState(false)
+  const [calendarSyncing, setCalendarSyncing] = useState(false)
+  const [calendarNotice, setCalendarNotice] = useState<string | null>(null)
   const loadSeq = useRef(0)
   const statusSaving = useRef(false)
 
@@ -162,6 +165,7 @@ export default function AdminReservationSchedulePage() {
     }).eq('id', detail.id)
     setSaving(false)
     if (error) { alert('保存に失敗しました：' + error.message); return }
+    requestCalendarSync(detail.id)
     setIsEditing(false)
     setDetail(d => d ? { ...d, ...editForm, notes: editForm.notes || null } : d)
     setEditForm(null)
@@ -222,11 +226,33 @@ export default function AdminReservationSchedulePage() {
     if (detail?.id === id) setDetail(d => d ? { ...d, category_id: category_id || null } : d)
   }
 
+  // 今日以降の予約をまとめてGoogleカレンダーへ反映する（初回の取り込み・反映漏れの修復用）。
+  // ふだんは予約の登録・変更のたびに自動で反映されるため、押す必要はない。
+  async function syncCalendar() {
+    setCalendarSyncing(true)
+    setCalendarNotice(null)
+    try {
+      const res = await fetch('/api/calendar/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ all: true }),
+      })
+      const data = await res.json()
+      if (data.ok) setCalendarNotice(`今日以降の予約${data.count}件をGoogleカレンダーに反映しました`)
+      else if (data.reason === 'not_configured') setCalendarNotice('Googleカレンダー連携の初期設定がまだ済んでいません')
+      else setCalendarNotice(`Googleカレンダーに反映できなかった予約があります（成功${data.count ?? 0}件・失敗${data.failed ?? 0}件）`)
+    } catch {
+      setCalendarNotice('Googleカレンダーに反映できませんでした。もう一度お試しください')
+    }
+    setCalendarSyncing(false)
+  }
+
   async function remove(id: string) {
     if (!confirm('この予約を削除しますか？削除すると元に戻せません。')) return
     const { data, error } = await supabase.from('reservations').delete().eq('id', id).select('id')
     if (error) { alert('削除に失敗しました：' + error.message); return }
     if (!data || data.length === 0) { alert('削除できませんでした（権限がない可能性があります）。管理者にご確認ください。'); return }
+    requestCalendarSync(id)
     setDetail(null)
     load()
   }
@@ -259,8 +285,15 @@ export default function AdminReservationSchedulePage() {
           <span className="text-sm font-medium text-navy w-28 text-center">{monthLabel}</span>
           <button onClick={() => changeMonth(1)} className="px-3 py-1.5 rounded border bg-white text-sm hover:bg-gray-50">›</button>
           <button onClick={goToday} className="btn-primary text-xs px-3 py-1.5">今日</button>
+          {canEdit && (
+            <button onClick={syncCalendar} disabled={calendarSyncing}
+              className="px-3 py-1.5 rounded border bg-white text-xs hover:bg-gray-50 disabled:opacity-50">
+              {calendarSyncing ? '反映中…' : 'Googleカレンダーに反映'}
+            </button>
+          )}
         </div>
       </div>
+      {calendarNotice && <p role="status" className="mb-4 text-sm text-gray-600">{calendarNotice}</p>}
 
       {/* 凡例 */}
       <div className="flex flex-wrap gap-3 mb-4 text-xs text-gray-500">

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { requestCalendarSync } from '@/lib/requestCalendarSync'
 
 export type StatusUpdateResult = { ok: true } | { ok: false; message: string }
 
@@ -28,5 +29,7 @@ export async function updateReservationStatus(
     await new Promise(resolve => setTimeout(resolve, 500))
     failure = await attempt()
   }
-  return failure ? { ok: false, message: failure } : { ok: true }
+  if (failure) return { ok: false, message: failure }
+  requestCalendarSync(id)
+  return { ok: true }
 }

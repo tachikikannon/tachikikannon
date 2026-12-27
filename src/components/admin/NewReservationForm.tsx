@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useAdminProfile } from '@/lib/useAdminProfile'
+import { requestCalendarSync } from '@/lib/requestCalendarSync'
 import AdminSlotPicker from '@/components/admin/AdminSlotPicker'
 import { GOMA_PURPOSE_OPTIONS, getTimeSlots } from '@/lib/reservationSlots'
 import type { ReservationCategory, ReservationStatus, ReservationType } from '@/types'
@@ -93,15 +94,17 @@ export default function NewReservationForm({ initialDate, onCreated }: Props) {
     }
     setCreateSaving(true)
     setCreateError(null)
+    const id = crypto.randomUUID()
     const { error } = await supabase.from('reservations')
       .insert({
         ...newRes,
         category_id: newRes.category_id || null,
         goma_purpose: newRes.type === 'prayer' ? newRes.goma_purpose : null,
-        id: crypto.randomUUID(),
+        id,
       })
     setCreateSaving(false)
     if (error) { setCreateError('登録に失敗しました：' + error.message); return }
+    requestCalendarSync(id)
     setJustAdded({ date: newRes.date, time_slot: newRes.time_slot, name: newRes.name })
     onCreated?.({ date: newRes.date, time_slot: newRes.time_slot, name: newRes.name })
     // 管理画面からの手入力（電話予約等）は確定メールを送らない
