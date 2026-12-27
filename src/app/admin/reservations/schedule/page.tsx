@@ -5,9 +5,9 @@ import { useAdminProfile } from '@/lib/useAdminProfile'
 import { getTimeSlots, nowInJST, reservationTypeLabel, GOMA_PURPOSE_OPTIONS } from '@/lib/reservationSlots'
 import { updateReservationStatus } from '@/lib/reservationStatus'
 import { requestCalendarSync } from '@/lib/requestCalendarSync'
-import { RESERVATION_LABELS, reservationLabelName } from '@/lib/reservationLabels'
+import { OTHER_EVENT_LABELS, RESERVATION_LABELS, reservationLabelName } from '@/lib/reservationLabels'
 import NewReservationForm from '@/components/admin/NewReservationForm'
-import type { AdminProfile, Reservation, ReservationCategory, ReservationStatus } from '@/types'
+import type { AdminProfile, OtherCalendarEvent, Reservation, ReservationCategory, ReservationStatus } from '@/types'
 
 type EditForm = {
   date: string; time_slot: string; name: string; name_kana: string
@@ -28,6 +28,11 @@ const STATUS_COLORS: Record<ReservationStatus, string> = {
 }
 const STATUS_OPTIONS: ReservationStatus[] = ['unconfirmed', 'provisional', 'in_progress', 'confirmed', 'completed', 'cancelled']
 const WEEKDAY_LABELS = ['月', '火', '水', '木', '金', '土', '日']
+
+// 行事・会議などの予定の色。ラベルの無い予定は、予約と見間違えないよう白地にする
+function otherEventColor(e: OtherCalendarEvent) {
+  return OTHER_EVENT_LABELS[e.label ?? ''] ?? { background: '#ffffff', text: '#374151' }
+}
 
 // この画面の日付計算はすべてnowInJST()由来のUTC系メソッドで統一する
 // （ReservationCalendar.tsxと同じ理由。詳しくはreservationSlots.tsのnowInJSTを参照）。
@@ -76,7 +81,10 @@ export default function AdminReservationSchedulePage() {
   const [calendarNotice, setCalendarNotice] = useState<string | null>(null)
   const [missingLabels, setMissingLabels] = useState<string[]>([])
   const [calendarSkipped, setCalendarSkipped] = useState<{ title: string; date: string; reason: string }[]>([])
+  const [otherEvents, setOtherEvents] = useState<OtherCalendarEvent[]>([])
+  const [otherEventsError, setOtherEventsError] = useState(false)
   const loadSeq = useRef(0)
+  const otherSeq = useRef(0)
   const statusSaving = useRef(false)
 
   const weeks = useMemo(() => getMonthMatrix(year, month), [year, month])
@@ -96,7 +104,21 @@ export default function AdminReservationSchedulePage() {
     const { data: categoryData } = await supabase.from('reservation_categories').select('*').order('sort_order')
     setCategories(categoryData ?? [])
   }
-  useEffect(() => { load() }, [year, month])
+  // Googleカレンダーの行事・会議など（予約ではない予定）。読み込みに少し時間がかかるため、予約とは別に読む
+  async function loadOtherEvents() {
+    const seq = ++otherSeq.current
+    const first = dstr(new Date(Date.UTC(year, month, 1)))
+    const last = dstr(new Date(Date.UTC(year, month + 1, 0)))
+    let events: OtherCalendarEvent[] | null = null
+    try {
+      const res = await fetch(`/api/calendar/events?from=${first}&to=${last}`)
+      if (res.ok) events = (await res.json()).events
+    } catch { /* 下でまとめて知らせる */ }
+    if (seq !== otherSeq.current) return
+    setOtherEventsError(!events)
+    setOtherEvents(events ?? [])
+  }
+  useEffect(() => { load(); loadOtherEvents() }, [year, month])
 
   function changeMonth(diff: number) {
     const d = new Date(Date.UTC(year, month + diff, 1))
@@ -233,6 +255,7 @@ export default function AdminReservationSchedulePage() {
       setCalendarSkipped(imported?.skipped ?? [])
       setMissingLabels(data.missingLabels ?? [])
       if (imported?.imported) load()
+      loadOtherEvents()
       if (data.ok && imported?.ok === false) setCalendarNotice('Googleカレンダーの予定に、取り込めなかったものがあります。もう一度お試しください')
       else if (data.ok) setCalendarNotice(`今日以降の予約${data.count}件をGoogleカレンダーに反映しました（カレンダーから新しく取り込んだ予約：${imported?.imported ?? 0}件）`)
       else if (data.reason === 'not_configured') setCalendarNotice('Googleカレンダー連携の初期設定がまだ済んでいません')
@@ -268,6 +291,8 @@ export default function AdminReservationSchedulePage() {
   }, [list])
 
   const dayList = selectedDate ? (byDate.get(selectedDate) ?? []) : []
+  const otherEventsOn = (date: string) => otherEvents.filter(e => e.startDate <= date && date <= e.endDate)
+  const dayOtherEvents = selectedDate ? otherEventsOn(selectedDate) : []
   const selectedDateLabel = selectedDate
     ? new Date(selectedDate + 'T00:00:00').toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })
     : ''
@@ -312,9 +337,13 @@ export default function AdminReservationSchedulePage() {
         </div>
       )}
 
+      {otherEventsError && (
+        <p role="alert" className="mb-4 text-sm text-amber-800">Googleカレンダーの行事・その他の予定を読み込めませんでした（予約の表示には影響ありません）</p>
+      )}
+
       {/* 凡例（Googleカレンダー「ご予約」と同じ色分け） */}
       <div className="flex flex-wrap gap-3 mb-4 text-xs text-gray-500">
-        {Object.entries(RESERVATION_LABELS).map(([label, color]) => (
+        {Object.entries({ ...RESERVATION_LABELS, ...OTHER_EVENT_LABELS }).map(([label, color]) => (
           <span key={label} className="flex items-center gap-1.5">
             <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: color.background }} />
             {label}
@@ -336,10 +365,12 @@ export default function AdminReservationSchedulePage() {
                 if (!d) return <div key={di} className="min-h-[6.5rem] bg-gray-50" />
                 const ds = dstr(d)
                 const items = byDate.get(ds) ?? []
+                const others = otherEventsOn(ds)
+                const visibleOthers = others.slice(0, 2)
                 const isToday = ds === dstr(today)
                 const isSelected = ds === selectedDate
                 const visible = items.slice(0, 3)
-                const overflow = items.length - visible.length
+                const overflow = items.length - visible.length + others.length - visibleOthers.length
                 return (
                   <button key={di} onClick={() => { setSelectedDate(ds); openDetail(null) }}
                     className={`min-h-[6.5rem] p-1.5 text-left align-top hover:bg-blue-50 transition-colors
@@ -347,6 +378,12 @@ export default function AdminReservationSchedulePage() {
                     <span className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-xs
                       ${isToday ? 'bg-navy text-white' : 'text-gray-500'}`}>{d.getUTCDate()}</span>
                     <div className="mt-1 space-y-0.5">
+                      {visibleOthers.map(e => (
+                        <div key={e.id} className="truncate rounded px-1 py-0.5 text-[10px] border border-gray-300"
+                          style={{ backgroundColor: otherEventColor(e).background, color: otherEventColor(e).text }}>
+                          {e.title}
+                        </div>
+                      ))}
                       {visible.map(r => (
                         <div key={r.id} {...tagProps(r)}>
                           {r.status === 'unconfirmed' || r.status === 'pending' ? '● ' : ''}
@@ -367,9 +404,30 @@ export default function AdminReservationSchedulePage() {
       {selectedDate && (
         <div className="bg-white rounded-xl shadow overflow-hidden">
             <div className="p-4 border-b flex items-center justify-between">
-              <h2 className="font-medium text-navy text-sm">{selectedDateLabel}　（{dayList.length}件）</h2>
+              <h2 className="font-medium text-navy text-sm">{selectedDateLabel}　（予約{dayList.length}件）</h2>
               <button onClick={() => setSelectedDate(null)} className="text-gray-400 hover:text-gray-600 text-lg">✕</button>
             </div>
+            {dayOtherEvents.length > 0 && (
+              <div className="px-4 py-3 border-b bg-gray-50">
+                <p className="text-xs text-gray-500 mb-2">行事・その他の予定（Googleカレンダーより。変更はカレンダーで行ってください）</p>
+                <ul className="space-y-2">
+                  {dayOtherEvents.map(e => (
+                    <li key={e.id} className="flex items-start gap-2 text-sm">
+                      <span className="mt-1 inline-block w-3 h-3 rounded-sm shrink-0 border border-gray-300"
+                        style={{ backgroundColor: otherEventColor(e).background }} />
+                      <span className="text-xs text-gray-500 whitespace-nowrap pt-0.5">
+                        {e.time ? `${e.time}〜${e.endTime ?? ''}` : '終日'}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="font-medium text-navy">{e.title}</span>
+                        {e.label && <span className="text-xs text-gray-400 ml-2">{e.label}</span>}
+                        {e.description && <span className="block text-xs text-gray-500 whitespace-pre-wrap break-words">{e.description}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="overflow-y-auto lg:max-h-[calc(100vh-18rem)]">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 sticky top-0 z-10">

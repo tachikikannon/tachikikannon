@@ -3,8 +3,8 @@ import { createAdminClient } from '@/lib/supabase-admin'
 import { nowInJST, toDateStr } from '@/lib/reservationSlots'
 import { parseCalendarEvent, type ParsedReservation } from '@/lib/calendarEventParser'
 import {
-  LINK_PROPERTY, SYNC_COLUMNS, applyRow, callApi, getAccessToken, getConfig, isReservationEventId,
-  loadLabelIds, reservationIdFor, type CalendarEvent, type SyncRow,
+  LINK_PROPERTY, SYNC_COLUMNS, applyRow, getAccessToken, getConfig, isReservationEventId, listEvents,
+  loadLabelIds, reservationIdFor, type SyncRow,
 } from '@/lib/googleCalendar'
 
 // Googleカレンダー「ご予約」に職員が直接入れた予定を、予約として登録する（カレンダー → ホームページ）。
@@ -28,23 +28,6 @@ function normalizeName(name: string): string {
   return name.normalize('NFKC').replace(/\s|様|さま/g, '')
 }
 
-async function listEvents(config: NonNullable<ReturnType<typeof getConfig>>, token: string, from: string) {
-  const events: CalendarEvent[] = []
-  let pageToken = ''
-  do {
-    const query = new URLSearchParams({
-      timeMin: `${from}T00:00:00+09:00`, timeZone: 'Asia/Tokyo', maxResults: '2500',
-      ...(pageToken ? { pageToken } : {}),
-    })
-    const res = await callApi(config, token, 'GET', `/events?${query}`)
-    if (!res.ok) throw new Error(`list ${res.status}: ${await res.text()}`)
-    const data = await res.json() as { items?: CalendarEvent[]; nextPageToken?: string }
-    events.push(...(data.items ?? []))
-    pageToken = data.nextPageToken ?? ''
-  } while (pageToken)
-  return events
-}
-
 // immediate: 管理画面のボタンから実行したとき。入力直後の予定も待たずに取り込む
 export async function importCalendarEvents({ immediate = false } = {}): Promise<CalendarImportResult> {
   const result: CalendarImportResult = { ok: true, imported: 0, failed: 0, skipped: [] }
@@ -53,7 +36,7 @@ export async function importCalendarEvents({ immediate = false } = {}): Promise<
   try {
     const today = toDateStr(nowInJST())
     const token = await getAccessToken(config)
-    const candidates = (await listEvents(config, token, today)).filter(e =>
+    const candidates = (await listEvents(config, token, { from: today })).filter(e =>
       !isReservationEventId(e.id)
       && e.extendedProperties?.private?.[LINK_PROPERTY] !== reservationIdFor(e.id)
       && e.status !== 'cancelled'
@@ -63,6 +46,8 @@ export async function importCalendarEvents({ immediate = false } = {}): Promise<
     if (candidates.length === 0) return result
 
     const labelIds = await loadLabelIds(config, token)
+    // ラベルが読めないと、行事や会議を予約と見分けられない。誤って取り込まないよう、次の回に任せる
+    if (labelIds.size === 0) throw new Error('ラベルを読み取れません')
     const labelNames = new Map([...labelIds].map(([name, id]) => [id, name]))
     const supabase = createAdminClient()
     const { data: categories, error: categoryError } = await supabase.from('reservation_categories').select('id,name')

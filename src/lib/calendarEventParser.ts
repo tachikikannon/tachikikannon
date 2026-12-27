@@ -32,7 +32,7 @@ export type ParseResult =
   | { kind: 'ignore' }
   | { kind: 'unreadable'; reason: string }
 
-const NOT_RESERVATION_LABELS = ['会議', '行事関係']
+const NOT_RESERVATION_LABELS = ['会議', '行事関係', 'その他']
 const RESERVATION_LABELS = [
   '一般祈祷', '一般念珠', '写経写仏体験', '坐禅', 'リッツ', 'サンクチュアリコート', '団体予約', '業者アクティビティー',
 ]
@@ -52,7 +52,7 @@ const TITLE_WORDS = new RegExp([
 const TIME_RE = /(午前|午後)?\s*(\d{1,2})(?::(\d{2})|時(?:(\d{1,2})分|(半))?)(?:\s*[~〜\-－]\s*(?:午前|午後)?\s*\d{1,2}(?::\d{2}|時(?:\d{1,2}分|半)?)|\s*[~〜])?/
 const PARTY_RE = /(\d+)\s*(?:名|人)(?:様|さま)?/g
 
-function htmlToText(html: string): string {
+export function htmlToText(html: string): string {
   return html
     .replace(/<br\s*\/?>|<\/(?:p|div|li)>/gi, '\n').replace(/<[^>]*>/g, '')
     .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')

@@ -93,9 +93,9 @@ function eventIdFor(reservationId: string): string {
   return `r${reservationId.replace(/-/g, '').toLowerCase()}`
 }
 
-function addDay(date: string): string {
+export function addDay(date: string, days = 1): string {
   const d = new Date(`${date}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + 1)
+  d.setUTCDate(d.getUTCDate() + days)
   return toDateStr(d)
 }
 
@@ -232,6 +232,28 @@ export function isReservationEventId(eventId: string): boolean {
 export function reservationIdFor(eventId: string): string {
   const h = createHash('sha256').update(`calendar-event:${eventId}`).digest('hex')
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`
+}
+
+// from 以降（to を指定したらその日まで）の予定を読む。時刻は日本時間で返る。
+export async function listEvents(
+  config: Config, token: string, { from, to, expandRecurring = false }: { from: string; to?: string; expandRecurring?: boolean },
+): Promise<CalendarEvent[]> {
+  const events: CalendarEvent[] = []
+  let pageToken = ''
+  do {
+    const query = new URLSearchParams({
+      timeMin: `${from}T00:00:00+09:00`, timeZone: TIME_ZONE, maxResults: '2500',
+      ...(to ? { timeMax: `${addDay(to)}T00:00:00+09:00` } : {}),
+      ...(expandRecurring ? { singleEvents: 'true', orderBy: 'startTime' } : {}),
+      ...(pageToken ? { pageToken } : {}),
+    })
+    const res = await callApi(config, token, 'GET', `/events?${query}`)
+    if (!res.ok) throw new Error(`list ${res.status}: ${await res.text()}`)
+    const data = await res.json() as { items?: CalendarEvent[]; nextPageToken?: string }
+    events.push(...(data.items ?? []))
+    pageToken = data.nextPageToken ?? ''
+  } while (pageToken)
+  return events
 }
 
 async function findLinkedEvent(config: Config, token: string, reservationId: string): Promise<CalendarEvent | null> {

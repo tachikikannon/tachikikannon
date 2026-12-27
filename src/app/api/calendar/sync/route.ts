@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createServerSupabaseClient } from '@/lib/supabase-server'
+import { requireActiveAdmin } from '@/lib/requireActiveAdmin'
 import { syncReservationToCalendar, syncUpcomingReservationsToCalendar } from '@/lib/googleCalendar'
 import { importCalendarEvents } from '@/lib/googleCalendarImport'
 
@@ -12,13 +12,8 @@ export const maxDuration = 300
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function POST(req: Request) {
-  const supabase = await createServerSupabaseClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ ok: false }, { status: 401 })
-  // 停止された職員アカウントは使えない（管理画面のmiddlewareと同じ基準）
-  const { data: profile } = await supabase
-    .from('admin_profiles').select('is_active').eq('id', user.id).maybeSingle()
-  if (!profile?.is_active) return NextResponse.json({ ok: false }, { status: 403 })
+  const denied = await requireActiveAdmin()
+  if (denied) return denied
 
   const body = await req.json().catch(() => null) as { id?: unknown; all?: unknown } | null
   if (body?.all === true) {

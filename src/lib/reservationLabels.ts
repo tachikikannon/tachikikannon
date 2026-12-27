@@ -3,7 +3,6 @@ import type { ReservationType } from '@/types'
 // 予約の色分け。管理画面とGoogleカレンダー「ご予約」で、同じ分け方・同じ色を使う。
 // 名前はカレンダーの「イベントラベル」と同じにすること（名前で探してラベルを付けるため）。
 // カレンダー側（ご予約の設定 > イベントラベル）で色を変えたときは、ここの色も合わせる。
-// カレンダーにはこのほか、手入力の予定用に「会議」「行事関係」「その他」のラベルがある。
 export const RESERVATION_LABELS = {
   '一般祈祷':             { background: '#33b679', text: '#1f2937' }, // セージ
   '一般念珠':             { background: '#f09300', text: '#1f2937' }, // マンゴー
@@ -14,6 +13,13 @@ export const RESERVATION_LABELS = {
   '団体予約':             { background: '#616161', text: '#ffffff' }, // グラファイト
   '業者アクティビティー': { background: '#9e69af', text: '#ffffff' }, // アメジスト
 } as const
+
+// 予約ではない、カレンダーに手で入れる予定のラベル
+export const OTHER_EVENT_LABELS: Record<string, { background: string; text: string }> = {
+  '行事関係': { background: '#795548', text: '#ffffff' }, // ココア
+  '会議':     { background: '#8e24aa', text: '#ffffff' }, // ブドウ（グレープ）
+  'その他':   { background: '#039be5', text: '#111827' }, // ピーコック
+}
 
 export type ReservationLabelName = keyof typeof RESERVATION_LABELS
 
