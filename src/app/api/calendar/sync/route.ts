@@ -4,7 +4,8 @@ import { syncReservationToCalendar, syncUpcomingReservationsToCalendar } from '@
 
 // 管理画面で予約を登録・変更・削除したあとに、Googleカレンダーへ反映する窓口。
 // { id } で1件、{ all: true } で今日以降の予約すべて。ログイン中の管理者だけが使える。
-export const maxDuration = 60
+// まとめて反映するときは、Googleの回数制限を避けて送り直すため時間がかかることがある
+export const maxDuration = 300
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

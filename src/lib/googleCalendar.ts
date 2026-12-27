@@ -108,7 +108,25 @@ function buildEvent(r: SyncRow) {
   }
 }
 
+const MAX_ATTEMPTS = 5
+
+// 短時間に続けて送ると、Googleは回数制限として 429 または 403(rateLimitExceeded) を返す。
+// 権限不足の 403 は何度送っても直らないため、理由を見て区別する。
+async function isRetryable(res: Response): Promise<boolean> {
+  if (res.status === 429 || res.status >= 500) return true
+  return res.status === 403 && /rateLimitExceeded/i.test(await res.clone().text())
+}
+
+// 回数制限・一時的な障害のときは、1・2・4・8秒と間隔を空けて送り直す
 async function callApi(config: Config, token: string, method: string, path: string, body?: object) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await sendRequest(config, token, method, path, body)
+    if (attempt >= MAX_ATTEMPTS || !(await isRetryable(res))) return res
+    await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** (attempt - 1) + Math.random() * 500))
+  }
+}
+
+async function sendRequest(config: Config, token: string, method: string, path: string, body?: object) {
   return fetch(
     `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(config.calendarId)}/events${path}`,
     {
@@ -173,8 +191,8 @@ export async function syncUpcomingReservationsToCalendar(): Promise<CalendarSync
     const rows = (data ?? []) as SyncRow[]
     const token = await getAccessToken(config)
     // Google側の回数制限にかからないよう、少しずつ送る
-    for (let i = 0; i < rows.length; i += 4) {
-      const chunk = rows.slice(i, i + 4)
+    for (let i = 0; i < rows.length; i += 2) {
+      const chunk = rows.slice(i, i + 2)
       const results = await Promise.allSettled(chunk.map(r => applyRow(config, token, r)))
       results.forEach((result, j) => {
         if (result.status === 'fulfilled') { count++; return }
