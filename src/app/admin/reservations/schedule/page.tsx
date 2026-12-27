@@ -310,9 +310,9 @@ export default function AdminReservationSchedulePage() {
 
   return (
     <div className="p-8">
-      <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6 flex-wrap gap-3">
         <h1 className="text-2xl font-serif text-navy">予約スケジュール</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => changeMonth(-1)} className="px-3 py-1.5 rounded border bg-white text-sm hover:bg-gray-50">‹</button>
           <span className="text-sm font-medium text-navy w-28 text-center">{monthLabel}</span>
           <button onClick={() => changeMonth(1)} className="px-3 py-1.5 rounded border bg-white text-sm hover:bg-gray-50">›</button>
