@@ -4,12 +4,12 @@ import type { ReservationType } from '@/types'
 // 名前はカレンダーの「イベントラベル」と同じにすること（名前で探してラベルを付けるため）。
 // カレンダー側（ご予約の設定 > イベントラベル）で色を変えたときは、ここの色も合わせる。
 export const RESERVATION_LABELS = {
-  '一般祈祷':             { background: '#33b679', text: '#1f2937' }, // セージ
-  '一般念珠':             { background: '#f09300', text: '#1f2937' }, // マンゴー
-  '写経写仏体験':         { background: '#7986cb', text: '#111827' }, // ラベンダー
+  '一般祈祷':             { background: '#33b679', text: '#ffffff' }, // セージ
+  '一般念珠':             { background: '#f09300', text: '#ffffff' }, // マンゴー
+  '写経写仏体験':         { background: '#7986cb', text: '#ffffff' }, // ラベンダー
   '坐禅':                 { background: '#ad1457', text: '#ffffff' }, // ワイン
   'リッツ':               { background: '#d50000', text: '#ffffff' }, // トマト
-  'サンクチュアリコート': { background: '#f6bf26', text: '#1f2937' }, // バナナ
+  'サンクチュアリコート': { background: '#f6bf26', text: '#ffffff' }, // バナナ
   '団体予約':             { background: '#616161', text: '#ffffff' }, // グラファイト
   '業者アクティビティー': { background: '#9e69af', text: '#ffffff' }, // アメジスト
 } as const
@@ -18,7 +18,7 @@ export const RESERVATION_LABELS = {
 export const OTHER_EVENT_LABELS: Record<string, { background: string; text: string }> = {
   '行事関係': { background: '#795548', text: '#ffffff' }, // ココア
   '会議':     { background: '#8e24aa', text: '#ffffff' }, // ブドウ（グレープ）
-  'その他':   { background: '#039be5', text: '#111827' }, // ピーコック
+  'その他':   { background: '#039be5', text: '#ffffff' }, // ピーコック
 }
 
 // 体験・祈祷を伴わない、参拝だけの予定に使うラベル（色は予約と共通）
