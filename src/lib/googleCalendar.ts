@@ -118,7 +118,6 @@ function buildDescription(r: SyncRow): string {
     ['担当者', r.assignee?.name],
     ['言語', r.locale === 'en' ? '英語フォームからの予約' : null],
     ['受付日時', receivedAt],
-    ['予約番号', r.id],
   ]
   const details = rows
     .filter(([, value]) => value?.trim())
@@ -126,7 +125,8 @@ function buildDescription(r: SyncRow): string {
     .join('\n')
     // 説明欄はHTMLとして解釈されるため、お客様の入力がタグとして働かないよう全角にする
     .replace(/</g, '＜').replace(/>/g, '＞')
-  return `${details}\n\n変更・キャンセルは管理画面で行ってください。\n${process.env.SITE_URL ?? ''}/admin/reservations?id=${r.id}`
+  const url = `${process.env.SITE_URL ?? ''}/admin/reservations?id=${r.id}`
+  return `${details}\n\n変更・キャンセルは管理画面で行ってください。\n<a href="${url}">この予約を管理画面で開く</a>`
 }
 
 type LabelIds = Map<string, string>
