@@ -1,6 +1,7 @@
 import 'server-only'
 import { createHash, createSign } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-admin'
+import { RESERVATION_LABELS, reservationLabelName } from '@/lib/reservationLabels'
 import { nowInJST, parseSlotMinutes, reservationTypeLabel, toDateStr } from '@/lib/reservationSlots'
 import type { ReservationType } from '@/types'
 
@@ -49,7 +50,7 @@ export type SyncRow = {
 type Config = { calendarId: string; clientEmail: string; privateKey: string }
 
 export type CalendarSyncResult =
-  | { ok: true; count: number }
+  | { ok: true; count: number; missingLabels?: string[] } // missingLabels: カレンダーに無く、色を付けられないラベル
   | { ok: false; reason: 'not_configured' | 'failed'; count: number; failed: number }
 
 export function getConfig(): Config | null {
@@ -126,27 +127,6 @@ function buildDescription(r: SyncRow): string {
     // 説明欄はHTMLとして解釈されるため、お客様の入力がタグとして働かないよう全角にする
     .replace(/</g, '＜').replace(/>/g, '＞')
   return `${details}\n\n変更・キャンセルは管理画面で行ってください。\n${process.env.SITE_URL ?? ''}/admin/reservations?id=${r.id}`
-}
-
-// 予定の色分け。Googleカレンダーの「イベントラベル」の名前を返す。
-// 色はカレンダーの設定（ご予約 > イベントラベル）側で決まるため、色だけを変えたいときは
-// そちらで変更すればよい。ラベルの名前を変えると色が付かなくなるので、ここも合わせること。
-// （「会議」「行事関係」のラベルは予約には無く、カレンダーに手で入れる予定用）
-function labelNameFor(r: SyncRow): string {
-  const category = r.category?.name ?? ''
-  // 誰からの予約かを、内容（護摩・念珠など）より優先する
-  if (category.includes('リッツ') || r.name.includes('リッツ')) return 'リッツ'
-  if (category.includes('サンクチュアリ') || r.name.includes('サンクチュアリ')) return 'サンクチュアリコート'
-  if (category.includes('JTB') || category.includes('業者')) return '業者アクティビティー'
-  if (category.includes('団体')) return '団体予約'
-  switch (r.type) {
-    case 'prayer': return '一般祈祷'
-    case 'jyuzu': return '一般念珠'
-    case 'shakyou':
-    case 'shabutu': return '写経写仏体験'
-    case 'zazen': return '坐禅'
-    default: return 'その他'
-  }
 }
 
 type LabelIds = Map<string, string>
@@ -290,7 +270,7 @@ function buildLinkedEvent(event: ReturnType<typeof buildEvent>, linked: Calendar
 export async function applyRow(config: Config, token: string, labelIds: LabelIds, row: SyncRow, linkTo?: CalendarEvent) {
   if (row.status === 'cancelled') return removeEvent(config, token, row.id)
   const id = eventIdFor(row.id)
-  const labelName = labelNameFor(row)
+  const labelName = reservationLabelName(row, row.category?.name)
   const eventLabelId = labelIds.get(labelName)
   if (!eventLabelId && labelIds.size > 0) console.error('[googleCalendar] ラベルが見つかりません:', labelName)
   const event = eventLabelId ? { ...buildEvent(row), eventLabelId } : buildEvent(row)
@@ -338,6 +318,7 @@ export async function syncUpcomingReservationsToCalendar(): Promise<CalendarSync
   if (!config) return { ok: false, reason: 'not_configured', count: 0, failed: 0 }
   let count = 0
   let failed = 0
+  let missingLabels: string[] = []
   try {
     const { data, error } = await createAdminClient()
       .from('reservations').select(SYNC_COLUMNS).gte('date', toDateStr(nowInJST())).order('date')
@@ -345,6 +326,7 @@ export async function syncUpcomingReservationsToCalendar(): Promise<CalendarSync
     const rows = (data ?? []) as unknown as SyncRow[]
     const token = await getAccessToken(config)
     const labelIds = await loadLabelIds(config, token)
+    missingLabels = Object.keys(RESERVATION_LABELS).filter(name => !labelIds.has(name))
     // Google側の回数制限にかからないよう、少しずつ送る
     for (let i = 0; i < rows.length; i += 2) {
       const chunk = rows.slice(i, i + 2)
@@ -359,5 +341,5 @@ export async function syncUpcomingReservationsToCalendar(): Promise<CalendarSync
     console.error('[googleCalendar] bulk sync failed:', err)
     return { ok: false, reason: 'failed', count, failed }
   }
-  return failed === 0 ? { ok: true, count } : { ok: false, reason: 'failed', count, failed }
+  return failed === 0 ? { ok: true, count, missingLabels } : { ok: false, reason: 'failed', count, failed }
 }

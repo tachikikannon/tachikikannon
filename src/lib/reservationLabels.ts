@@ -1,0 +1,34 @@
+import type { ReservationType } from '@/types'
+
+// 予約の色分け。管理画面とGoogleカレンダー「ご予約」で、同じ分け方・同じ色を使う。
+// 名前はカレンダーの「イベントラベル」と同じにすること（名前で探してラベルを付けるため）。
+// カレンダー側（ご予約の設定 > イベントラベル）で色を変えたときは、ここの色も合わせる。
+// カレンダーにはこのほか、手入力の予定用に「会議」「行事関係」「その他」のラベルがある。
+export const RESERVATION_LABELS = {
+  '一般祈祷':             { background: '#33b679', text: '#1f2937' }, // セージ
+  '一般念珠':             { background: '#f09300', text: '#1f2937' }, // マンゴー
+  '写経写仏体験':         { background: '#7986cb', text: '#111827' }, // ラベンダー
+  '坐禅':                 { background: '#ad1457', text: '#ffffff' }, // ワイン
+  'リッツ':               { background: '#d50000', text: '#ffffff' }, // トマト
+  'サンクチュアリコート': { background: '#f6bf26', text: '#1f2937' }, // バナナ
+  '団体予約':             { background: '#616161', text: '#ffffff' }, // グラファイト
+  '業者アクティビティー': { background: '#9e69af', text: '#ffffff' }, // アメジスト
+} as const
+
+export type ReservationLabelName = keyof typeof RESERVATION_LABELS
+
+const TYPE_LABEL_NAMES: Record<ReservationType, ReservationLabelName> = {
+  prayer: '一般祈祷', jyuzu: '一般念珠', shakyou: '写経写仏体験', shabutu: '写経写仏体験', zazen: '坐禅',
+}
+
+export function reservationLabelName(
+  r: { type: ReservationType; name: string }, categoryName: string | null | undefined,
+): ReservationLabelName {
+  const category = categoryName ?? ''
+  // 誰からの予約かを、内容（護摩・念珠など）より優先する
+  if (category.includes('リッツ') || r.name.includes('リッツ')) return 'リッツ'
+  if (category.includes('サンクチュアリ') || r.name.includes('サンクチュアリ')) return 'サンクチュアリコート'
+  if (category.includes('JTB') || category.includes('業者')) return '業者アクティビティー'
+  if (category.includes('団体')) return '団体予約'
+  return TYPE_LABEL_NAMES[r.type]
+}

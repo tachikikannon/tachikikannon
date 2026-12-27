@@ -5,6 +5,7 @@ import { useAdminProfile } from '@/lib/useAdminProfile'
 import { getTimeSlots, nowInJST, reservationTypeLabel, GOMA_PURPOSE_OPTIONS } from '@/lib/reservationSlots'
 import { updateReservationStatus } from '@/lib/reservationStatus'
 import { requestCalendarSync } from '@/lib/requestCalendarSync'
+import { RESERVATION_LABELS, reservationLabelName } from '@/lib/reservationLabels'
 import NewReservationForm from '@/components/admin/NewReservationForm'
 import type { AdminProfile, Reservation, ReservationCategory, ReservationStatus } from '@/types'
 
@@ -13,16 +14,6 @@ type EditForm = {
   email: string; phone: string; party_size: number; notes: string; goma_purpose: string
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  prayer: '祈願', shakyou: '写経', shabutu: '写仏', jyuzu: '数珠づくり', zazen: '坐禅'
-}
-const TYPE_TAG_COLORS: Record<string, string> = {
-  prayer: 'bg-red-100 text-red-700',
-  shakyou: 'bg-blue-100 text-blue-700',
-  shabutu: 'bg-purple-100 text-purple-700',
-  jyuzu: 'bg-amber-100 text-amber-700',
-  zazen: 'bg-teal-100 text-teal-700',
-}
 const STATUS_LABELS: Record<ReservationStatus, string> = {
   unconfirmed: '未確認', pending: '未確認', provisional: '仮予約', in_progress: '対応中', confirmed: '予約確定', completed: '完了', cancelled: 'キャンセル'
 }
@@ -64,12 +55,6 @@ function getMonthMatrix(year: number, month: number) {
   return weeks
 }
 
-// タグの色: 種別ごとの色を基本とし、キャンセルはグレー打消し線、未確認は赤丸で強調する。
-function tagClasses(r: Reservation) {
-  if (r.status === 'cancelled') return 'bg-gray-100 text-gray-400 line-through'
-  return TYPE_TAG_COLORS[r.type] ?? 'bg-gray-100 text-gray-600'
-}
-
 export default function AdminReservationSchedulePage() {
   const supabase = createClient()
   const { profile, canEditReservations: canEdit } = useAdminProfile()
@@ -89,6 +74,7 @@ export default function AdminReservationSchedulePage() {
   const [saving, setSaving] = useState(false)
   const [calendarSyncing, setCalendarSyncing] = useState(false)
   const [calendarNotice, setCalendarNotice] = useState<string | null>(null)
+  const [missingLabels, setMissingLabels] = useState<string[]>([])
   const [calendarSkipped, setCalendarSkipped] = useState<{ title: string; date: string; reason: string }[]>([])
   const loadSeq = useRef(0)
   const statusSaving = useRef(false)
@@ -235,6 +221,7 @@ export default function AdminReservationSchedulePage() {
     setCalendarSyncing(true)
     setCalendarNotice(null)
     setCalendarSkipped([])
+    setMissingLabels([])
     try {
       const res = await fetch('/api/calendar/sync', {
         method: 'POST',
@@ -244,6 +231,7 @@ export default function AdminReservationSchedulePage() {
       const data = await res.json()
       const imported = data.imported as { ok: boolean; imported: number; skipped: { title: string; date: string; reason: string }[] } | undefined
       setCalendarSkipped(imported?.skipped ?? [])
+      setMissingLabels(data.missingLabels ?? [])
       if (imported?.imported) load()
       if (data.ok && imported?.ok === false) setCalendarNotice('Googleカレンダーの予定に、取り込めなかったものがあります。もう一度お試しください')
       else if (data.ok) setCalendarNotice(`今日以降の予約${data.count}件をGoogleカレンダーに反映しました（カレンダーから新しく取り込んだ予約：${imported?.imported ?? 0}件）`)
@@ -284,6 +272,14 @@ export default function AdminReservationSchedulePage() {
     ? new Date(selectedDate + 'T00:00:00').toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })
     : ''
 
+  // タグの色はGoogleカレンダーと同じ。キャンセルはグレーの打消し線、未確認は●で強調する。
+  function tagProps(r: Reservation) {
+    const base = 'truncate rounded px-1 py-0.5 text-[10px]'
+    if (r.status === 'cancelled') return { className: `${base} bg-gray-100 text-gray-400 line-through` }
+    const color = RESERVATION_LABELS[reservationLabelName(r, categories.find(c => c.id === r.category_id)?.name)]
+    return { className: base, style: { backgroundColor: color.background, color: color.text } }
+  }
+
   return (
     <div className="p-8">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
@@ -302,6 +298,11 @@ export default function AdminReservationSchedulePage() {
         </div>
       </div>
       {calendarNotice && <p role="status" className="mb-4 text-sm text-gray-600">{calendarNotice}</p>}
+      {missingLabels.length > 0 && (
+        <p role="alert" className="mb-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
+          Googleカレンダー「ご予約」に次のラベルが無いため、色が付きません：{missingLabels.join('、')}
+        </p>
+      )}
       {calendarSkipped.length > 0 && (
         <div role="alert" className="mb-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
           <p className="font-medium">予約に取り込まなかったカレンダーの予定があります</p>
@@ -311,11 +312,11 @@ export default function AdminReservationSchedulePage() {
         </div>
       )}
 
-      {/* 凡例 */}
+      {/* 凡例（Googleカレンダー「ご予約」と同じ色分け） */}
       <div className="flex flex-wrap gap-3 mb-4 text-xs text-gray-500">
-        {Object.entries(TYPE_LABELS).map(([type, label]) => (
-          <span key={type} className="flex items-center gap-1.5">
-            <span className={`inline-block w-3 h-3 rounded-sm ${TYPE_TAG_COLORS[type]}`} />
+        {Object.entries(RESERVATION_LABELS).map(([label, color]) => (
+          <span key={label} className="flex items-center gap-1.5">
+            <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: color.background }} />
             {label}
           </span>
         ))}
@@ -347,7 +348,7 @@ export default function AdminReservationSchedulePage() {
                       ${isToday ? 'bg-navy text-white' : 'text-gray-500'}`}>{d.getUTCDate()}</span>
                     <div className="mt-1 space-y-0.5">
                       {visible.map(r => (
-                        <div key={r.id} className={`truncate rounded px-1 py-0.5 text-[10px] ${tagClasses(r)}`}>
+                        <div key={r.id} {...tagProps(r)}>
                           {r.status === 'unconfirmed' || r.status === 'pending' ? '● ' : ''}
                           {reservationTypeLabel(r.type, r.goma_purpose)} {r.name}
                         </div>
