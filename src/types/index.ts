@@ -147,6 +147,7 @@ export interface OtherCalendarEvent {
   endDate: string // YYYY-MM-DD（この日を含む）
   time: string | null // HH:MM。終日は null
   endTime: string | null
+  recurring: boolean // 繰り返しの予定（管理画面からは変更できない）
 }
 
 export interface CodOrderItem {

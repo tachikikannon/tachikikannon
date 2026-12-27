@@ -17,7 +17,7 @@ import type { ReservationType } from '@/types'
 // 予定の読み書きと、イベントラベル（色分け）の一覧を読むための権限
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendars.readonly'
 const TOKEN_URL = 'https://oauth2.googleapis.com/token'
-const TIME_ZONE = 'Asia/Tokyo'
+export const TIME_ZONE = 'Asia/Tokyo'
 // 予約枠が30分刻みのため、予定の長さも30分で表示する（実際の所要時間ではない）
 const EVENT_MINUTES = 30
 export const SYNC_COLUMNS = 'id,type,date,time_slot,name,name_kana,phone,email,party_size,notes,status,goma_purpose,locale,created_at,'
@@ -47,7 +47,7 @@ export type SyncRow = {
   assignee: { name: string | null } | null
 }
 
-type Config = { calendarId: string; clientEmail: string; privateKey: string }
+export type Config = { calendarId: string; clientEmail: string; privateKey: string }
 
 export type CalendarSyncResult =
   | { ok: true; count: number; missingLabels?: string[] } // missingLabels: カレンダーに無く、色を付けられないラベル

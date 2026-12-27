@@ -7,6 +7,7 @@ import { updateReservationStatus } from '@/lib/reservationStatus'
 import { requestCalendarSync } from '@/lib/requestCalendarSync'
 import { OTHER_EVENT_LABELS, RESERVATION_LABELS, reservationLabelName } from '@/lib/reservationLabels'
 import NewReservationForm from '@/components/admin/NewReservationForm'
+import OtherEventForm from '@/components/admin/OtherEventForm'
 import type { AdminProfile, OtherCalendarEvent, Reservation, ReservationCategory, ReservationStatus } from '@/types'
 
 type EditForm = {
@@ -82,6 +83,8 @@ export default function AdminReservationSchedulePage() {
   const [missingLabels, setMissingLabels] = useState<string[]>([])
   const [calendarSkipped, setCalendarSkipped] = useState<{ title: string; date: string; reason: string }[]>([])
   const [otherEvents, setOtherEvents] = useState<OtherCalendarEvent[]>([])
+  // 行事・会議・その他の入力画面。'new' は追加、予定を入れると変更
+  const [otherForm, setOtherForm] = useState<OtherCalendarEvent | 'new' | null>(null)
   const [otherEventsError, setOtherEventsError] = useState(false)
   const loadSeq = useRef(0)
   const otherSeq = useRef(0)
@@ -315,6 +318,12 @@ export default function AdminReservationSchedulePage() {
           <button onClick={() => changeMonth(1)} className="px-3 py-1.5 rounded border bg-white text-sm hover:bg-gray-50">›</button>
           <button onClick={goToday} className="btn-primary text-xs px-3 py-1.5">今日</button>
           {canEdit && (
+            <button onClick={() => setOtherForm('new')}
+              className="px-3 py-1.5 rounded border bg-white text-xs hover:bg-gray-50">
+              ＋ 行事・会議・その他
+            </button>
+          )}
+          {canEdit && (
             <button onClick={syncCalendar} disabled={calendarSyncing}
               className="px-3 py-1.5 rounded border bg-white text-xs hover:bg-gray-50 disabled:opacity-50">
               {calendarSyncing ? '同期中…' : 'Googleカレンダーと同期'}
@@ -409,7 +418,7 @@ export default function AdminReservationSchedulePage() {
             </div>
             {dayOtherEvents.length > 0 && (
               <div className="px-4 py-3 border-b bg-gray-50">
-                <p className="text-xs text-gray-500 mb-2">行事・その他の予定（Googleカレンダーより。変更はカレンダーで行ってください）</p>
+                <p className="text-xs text-gray-500 mb-2">行事・その他の予定（予約ではない予定）</p>
                 <ul className="space-y-2">
                   {dayOtherEvents.map(e => (
                     <li key={e.id} className="flex items-start gap-2 text-sm">
@@ -421,6 +430,10 @@ export default function AdminReservationSchedulePage() {
                       <span className="min-w-0">
                         <span className="font-medium text-navy">{e.title}</span>
                         {e.label && <span className="text-xs text-gray-400 ml-2">{e.label}</span>}
+                        {canEdit && !e.recurring && (
+                          <button onClick={() => setOtherForm(e)} className="text-xs text-navy underline ml-2">変更・削除</button>
+                        )}
+                        {e.recurring && <span className="text-xs text-gray-400 ml-2">繰り返し（変更はGoogleカレンダーで）</span>}
                         {e.description && <span className="block text-xs text-gray-500 whitespace-pre-wrap break-words">{e.description}</span>}
                       </span>
                     </li>
@@ -466,6 +479,15 @@ export default function AdminReservationSchedulePage() {
             </table>
             </div>
         </div>
+      )}
+
+      {otherForm && (
+        <OtherEventForm
+          event={otherForm === 'new' ? null : otherForm}
+          initialDate={selectedDate ?? dstr(today)}
+          onClose={() => setOtherForm(null)}
+          onSaved={() => { setOtherForm(null); loadOtherEvents() }}
+        />
       )}
 
       {detail && (
