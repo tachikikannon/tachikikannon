@@ -1,10 +1,10 @@
 'use client'
 import { useState } from 'react'
-import { OTHER_EVENT_LABELS } from '@/lib/reservationLabels'
-import { validateOtherEvent, type OtherEventInput } from '@/lib/otherEventInput'
+import { OTHER_EVENT_LABELS, VISIT_LABELS } from '@/lib/reservationLabels'
+import { ENTRY_LABELS, validateOtherEvent, type OtherEventInput } from '@/lib/otherEventInput'
 import type { OtherCalendarEvent } from '@/types'
 
-// 行事・会議・その他（予約ではない予定）の入力画面。Googleカレンダー「ご予約」に保存する。
+// 参拝のみ・行事・会議・その他（予約ではない予定）の入力画面。Googleカレンダー「ご予約」に保存する。
 // event を渡すと変更、渡さなければ新規の追加になる。
 export default function OtherEventForm({ event, initialDate, onClose, onSaved }: {
   event: OtherCalendarEvent | null
@@ -13,7 +13,7 @@ export default function OtherEventForm({ event, initialDate, onClose, onSaved }:
   onSaved: () => void
 }) {
   const [form, setForm] = useState<OtherEventInput>({
-    label: event?.label && Object.hasOwn(OTHER_EVENT_LABELS, event.label) ? event.label : (event ? 'その他' : '行事関係'),
+    label: event?.label && Object.hasOwn(ENTRY_LABELS, event.label) ? event.label : (event ? 'その他' : '団体予約'),
     title: event?.title ?? '',
     description: event?.description ?? '',
     startDate: event?.startDate ?? initialDate,
@@ -25,6 +25,7 @@ export default function OtherEventForm({ event, initialDate, onClose, onSaved }:
   const [key] = useState(() => crypto.randomUUID())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const isVisit = Object.hasOwn(VISIT_LABELS, form.label)
   const allDay = form.time === null
 
   function set(patch: Partial<OtherEventInput>) {
@@ -62,14 +63,15 @@ export default function OtherEventForm({ event, initialDate, onClose, onSaved }:
     <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 bg-black/50 overflow-y-auto">
       <form onSubmit={submit} className="bg-white rounded-xl shadow-xl p-5 w-full max-w-lg my-8 sm:my-0 max-h-[85vh] overflow-y-auto space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="font-medium text-navy">{event ? '予定の変更' : '行事・会議・その他を追加'}</h2>
+          <h2 className="font-medium text-navy">{event ? '予定の変更' : '参拝・行事・その他を追加'}</h2>
           <button type="button" onClick={onClose} aria-label="閉じる" className="text-gray-400 hover:text-gray-600 text-lg">✕</button>
         </div>
 
-        <div>
-          <p className="admin-label">種類</p>
-          <div className="grid grid-cols-3 gap-2">
-            {Object.entries(OTHER_EVENT_LABELS).map(([label, color]) => (
+        {([['参拝のみ（体験・祈祷なし）', VISIT_LABELS, 'grid-cols-2'], ['行事など', OTHER_EVENT_LABELS, 'grid-cols-3']] as const).map(([heading, labels, columns]) => (
+        <div key={heading}>
+          <p className="admin-label">{heading}</p>
+          <div className={`grid ${columns} gap-2`}>
+            {Object.entries(labels).map(([label, color]) => (
               <button key={label} type="button" onClick={() => set({ label })} aria-pressed={form.label === label}
                 className={`px-3 py-2.5 rounded-lg border text-sm ${form.label === label ? 'font-medium ring-2 ring-offset-1 ring-navy' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
                 style={form.label === label ? { backgroundColor: color.background, color: color.text } : undefined}>
@@ -78,10 +80,15 @@ export default function OtherEventForm({ event, initialDate, onClose, onSaved }:
             ))}
           </div>
         </div>
+        ))}
+        {isVisit && (
+          <p className="text-xs text-gray-500">護摩・念珠・写経などの体験や祈祷があるときは、こちらではなく、日付を押して「予約を追加」から入れてください。</p>
+        )}
 
         <div>
           <label className="admin-label" htmlFor="other-title">件名</label>
           <input id="other-title" className="admin-input w-full" value={form.title} maxLength={200}
+            placeholder={isVisit ? '例：○○会 参拝 40名' : undefined}
             onChange={e => set({ title: e.target.value })} />
         </div>
 

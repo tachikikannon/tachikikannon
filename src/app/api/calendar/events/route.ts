@@ -3,7 +3,7 @@ import { requireActiveAdmin } from '@/lib/requireActiveAdmin'
 import { validateOtherEvent, type OtherEventInput } from '@/lib/otherEventInput'
 import { createOtherEvent, deleteOtherEvent, listOtherEvents, updateOtherEvent } from '@/lib/googleCalendarOtherEvents'
 
-// 予約スケジュールの「行事・会議・その他」（予約ではない予定）の窓口。保存先はGoogleカレンダー「ご予約」。
+// 予約スケジュールの「参拝・行事・その他」（予約ではない予定）の窓口。保存先はGoogleカレンダー「ご予約」。
 // 見るのはログイン中の職員、追加・変更・削除は予約を編集できる職員だけ。
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const EVENT_ID_RE = /^[a-z0-9_]{5,200}$/i

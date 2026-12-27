@@ -1,8 +1,10 @@
-import { OTHER_EVENT_LABELS } from '@/lib/reservationLabels'
+import { OTHER_EVENT_LABELS, VISIT_LABELS } from '@/lib/reservationLabels'
 
-// 管理画面の「行事・会議・その他」の入力内容。画面とサーバーの両方で同じ確認をする。
+// 管理画面の「参拝・行事・その他」（予約ではない予定）の入力内容。画面とサーバーの両方で同じ確認をする。
+export const ENTRY_LABELS = { ...VISIT_LABELS, ...OTHER_EVENT_LABELS }
+
 export type OtherEventInput = {
-  label: string // 行事関係・会議・その他
+  label: string // 団体予約・サンクチュアリコート（参拝のみ）・行事関係・会議・その他
   title: string
   description: string
   startDate: string // YYYY-MM-DD
@@ -19,7 +21,7 @@ const isTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
 
 // 問題があれば、画面に出す文を返す。なければ null
 export function validateOtherEvent(e: OtherEventInput): string | null {
-  if (!Object.hasOwn(OTHER_EVENT_LABELS, e.label)) return '種類を選んでください'
+  if (!Object.hasOwn(ENTRY_LABELS, e.label)) return '種類を選んでください'
   if (!e.title.trim()) return '件名を入力してください'
   if (e.title.length > 200) return '件名は200文字までにしてください'
   if (e.description.length > 4000) return 'メモは4000文字までにしてください'

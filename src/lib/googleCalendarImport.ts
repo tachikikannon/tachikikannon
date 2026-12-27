@@ -3,8 +3,8 @@ import { createAdminClient } from '@/lib/supabase-admin'
 import { nowInJST, toDateStr } from '@/lib/reservationSlots'
 import { parseCalendarEvent, type ParsedReservation } from '@/lib/calendarEventParser'
 import {
-  LINK_PROPERTY, SYNC_COLUMNS, applyRow, getAccessToken, getConfig, isReservationEventId, listEvents,
-  loadLabelIds, reservationIdFor, type SyncRow,
+  LINK_PROPERTY, SYNC_COLUMNS, applyRow, getAccessToken, getConfig, isMarkedNotReservation,
+  isReservationEventId, listEvents, loadLabelIds, reservationIdFor, type SyncRow,
 } from '@/lib/googleCalendar'
 
 // Googleカレンダー「ご予約」に職員が直接入れた予定を、予約として登録する（カレンダー → ホームページ）。
@@ -38,6 +38,7 @@ export async function importCalendarEvents({ immediate = false } = {}): Promise<
     const token = await getAccessToken(config)
     const candidates = (await listEvents(config, token, { from: today })).filter(e =>
       !isReservationEventId(e.id)
+      && !isMarkedNotReservation(e)
       && e.extendedProperties?.private?.[LINK_PROPERTY] !== reservationIdFor(e.id)
       && e.status !== 'cancelled'
       && (e.eventType ?? 'default') === 'default'

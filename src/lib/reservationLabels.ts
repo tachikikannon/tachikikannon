@@ -21,6 +21,12 @@ export const OTHER_EVENT_LABELS: Record<string, { background: string; text: stri
   'その他':   { background: '#039be5', text: '#111827' }, // ピーコック
 }
 
+// 体験・祈祷を伴わない、参拝だけの予定に使うラベル（色は予約と共通）
+export const VISIT_LABELS: Record<string, { background: string; text: string }> = {
+  '団体予約': RESERVATION_LABELS['団体予約'],
+  'サンクチュアリコート': RESERVATION_LABELS['サンクチュアリコート'],
+}
+
 export type ReservationLabelName = keyof typeof RESERVATION_LABELS
 
 const TYPE_LABEL_NAMES: Record<ReservationType, ReservationLabelName> = {

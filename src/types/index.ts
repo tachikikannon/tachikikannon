@@ -137,7 +137,7 @@ export interface Reservation {
   created_at: string
 }
 
-// Googleカレンダー「ご予約」にある、予約ではない予定（行事・会議・その他など）
+// Googleカレンダー「ご予約」にある、予約ではない予定（参拝のみ・行事・会議・その他など）
 export interface OtherCalendarEvent {
   id: string
   title: string

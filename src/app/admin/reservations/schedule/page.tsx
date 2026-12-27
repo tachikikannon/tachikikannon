@@ -32,7 +32,8 @@ const WEEKDAY_LABELS = ['月', '火', '水', '木', '金', '土', '日']
 
 // 行事・会議などの予定の色。ラベルの無い予定は、予約と見間違えないよう白地にする
 function otherEventColor(e: OtherCalendarEvent) {
-  return OTHER_EVENT_LABELS[e.label ?? ''] ?? { background: '#ffffff', text: '#374151' }
+  const colors: Record<string, { background: string; text: string }> = { ...RESERVATION_LABELS, ...OTHER_EVENT_LABELS }
+  return colors[e.label ?? ''] ?? { background: '#ffffff', text: '#374151' }
 }
 
 // この画面の日付計算はすべてnowInJST()由来のUTC系メソッドで統一する
@@ -83,7 +84,7 @@ export default function AdminReservationSchedulePage() {
   const [missingLabels, setMissingLabels] = useState<string[]>([])
   const [calendarSkipped, setCalendarSkipped] = useState<{ title: string; date: string; reason: string }[]>([])
   const [otherEvents, setOtherEvents] = useState<OtherCalendarEvent[]>([])
-  // 行事・会議・その他の入力画面。'new' は追加、予定を入れると変更
+  // 参拝・行事・その他の入力画面。'new' は追加、予定を入れると変更
   const [otherForm, setOtherForm] = useState<OtherCalendarEvent | 'new' | null>(null)
   const [otherEventsError, setOtherEventsError] = useState(false)
   const loadSeq = useRef(0)
@@ -310,7 +311,7 @@ export default function AdminReservationSchedulePage() {
 
   return (
     <div className="p-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6 flex-wrap gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <h1 className="text-2xl font-serif text-navy">予約スケジュール</h1>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => changeMonth(-1)} className="px-3 py-1.5 rounded border bg-white text-sm hover:bg-gray-50">‹</button>
@@ -320,7 +321,7 @@ export default function AdminReservationSchedulePage() {
           {canEdit && (
             <button onClick={() => setOtherForm('new')}
               className="px-3 py-1.5 rounded border bg-white text-xs hover:bg-gray-50">
-              ＋ 行事・会議・その他
+              ＋ 参拝・行事・その他
             </button>
           )}
           {canEdit && (
@@ -347,7 +348,7 @@ export default function AdminReservationSchedulePage() {
       )}
 
       {otherEventsError && (
-        <p role="alert" className="mb-4 text-sm text-amber-800">Googleカレンダーの行事・その他の予定を読み込めませんでした（予約の表示には影響ありません）</p>
+        <p role="alert" className="mb-4 text-sm text-amber-800">Googleカレンダーの参拝・行事・その他の予定を読み込めませんでした（予約の表示には影響ありません）</p>
       )}
 
       {/* 凡例（Googleカレンダー「ご予約」と同じ色分け） */}
@@ -418,7 +419,7 @@ export default function AdminReservationSchedulePage() {
             </div>
             {dayOtherEvents.length > 0 && (
               <div className="px-4 py-3 border-b bg-gray-50">
-                <p className="text-xs text-gray-500 mb-2">行事・その他の予定（予約ではない予定）</p>
+                <p className="text-xs text-gray-500 mb-2">参拝・行事・その他の予定（体験・祈祷の予約ではないもの）</p>
                 <ul className="space-y-2">
                   {dayOtherEvents.map(e => (
                     <li key={e.id} className="flex items-start gap-2 text-sm">

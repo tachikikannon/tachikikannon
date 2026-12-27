@@ -207,6 +207,12 @@ async function sendRequest(config: Config, token: string, method: string, path: 
 // カレンダーから取り込んだ予約は、職員が入れた元の予定をそのまま使う。
 // その予定には、この名前の印（予約番号）が付いている。
 export const LINK_PROPERTY = 'reservationId'
+// 管理画面の「参拝・行事・その他」から入れた予定の印。件名やラベルが予約のようでも、予約として取り込まない。
+// 値は予定のID。カレンダー上で複製した予定は別のIDになるため、印は引き継がれない
+const NOT_RESERVATION_PROPERTY = 'notReservation'
+export const notReservationMark = (eventId: string) => ({ private: { [NOT_RESERVATION_PROPERTY]: eventId } })
+export const isMarkedNotReservation = (e: CalendarEvent) =>
+  e.extendedProperties?.private?.[NOT_RESERVATION_PROPERTY] === e.id
 
 export type CalendarEvent = {
   id: string

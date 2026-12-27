@@ -3,12 +3,12 @@ import { nowInJST, toDateStr } from '@/lib/reservationSlots'
 import { htmlToText, parseCalendarEvent } from '@/lib/calendarEventParser'
 import type { OtherEventInput } from '@/lib/otherEventInput'
 import {
-  LINK_PROPERTY, TIME_ZONE, addDay, callApi, getAccessToken, getConfig, isReservationEventId, listEvents,
-  loadLabelIds, reservationIdFor, type CalendarEvent, type Config,
+  LINK_PROPERTY, TIME_ZONE, addDay, callApi, getAccessToken, getConfig, isMarkedNotReservation,
+  isReservationEventId, listEvents, loadLabelIds, notReservationMark, reservationIdFor, type CalendarEvent, type Config,
 } from '@/lib/googleCalendar'
 import type { OtherCalendarEvent } from '@/types'
 
-// 「ご予約」カレンダーのうち、予約ではない予定（行事・会議・その他など）を読む。
+// 「ご予約」カレンダーのうち、予約ではない予定（参拝のみ・行事・会議・その他など）を読む。
 // 管理画面の予約スケジュールに表示し、追加・変更・削除もできる。予約としては登録しない。
 // from・to は YYYY-MM-DD（両端を含む）。連携が未設定なら空を返す。
 export async function listOtherEvents(from: string, to: string): Promise<OtherCalendarEvent[]> {
@@ -32,7 +32,7 @@ export async function listOtherEvents(from: string, to: string): Promise<OtherCa
     const label = labelNames.get(e.eventLabelId ?? '') ?? null
     const title = e.summary?.trim() || '（タイトルなし）'
     // これから予約として取り込まれる予定は、予約のほうに出るため省く
-    const willBeImported = startDate >= today && !e.recurringEventId && parseCalendarEvent({
+    const willBeImported = startDate >= today && !isMarkedNotReservation(e) && !e.recurringEventId && parseCalendarEvent({
       title, description: e.description ?? '', labelName: label, date: startDate, time, endTime,
     }).kind === 'reservation'
     if (willBeImported) return []
@@ -80,9 +80,10 @@ export async function createOtherEvent(key: string, input: OtherEventInput): Pro
   const token = await getAccessToken(config)
   const eventLabelId = await findLabelId(config, token, input.label)
   if (!eventLabelId) return labelMissing(input.label)
+  const id = `e${key.replace(/-/g, '').toLowerCase()}`
   const res = await callApi(config, token, 'POST', '/events?eventLabelVersion=1', {
     ...buildOtherEvent(input), description: escapeText(input.description), eventLabelId,
-    id: `e${key.replace(/-/g, '').toLowerCase()}`,
+    id, extendedProperties: notReservationMark(id),
   })
   // 409: 同じ入力がすでに登録されている（通信のやり直し）
   if (!res.ok && res.status !== 409) throw new Error(`create ${res.status}: ${await res.text()}`)
@@ -115,7 +116,7 @@ export async function updateOtherEvent(id: string, input: OtherEventInput): Prom
   if ('ok' in current) return current
   if (!eventLabelId) return labelMissing(input.label)
   const res = await callApi(config, token, 'PATCH', `/events/${id}?eventLabelVersion=1`, {
-    ...buildOtherEvent(input), eventLabelId,
+    ...buildOtherEvent(input), eventLabelId, extendedProperties: notReservationMark(id),
     // メモを変えていないときは触らない（カレンダー側で付けた太字やリンクを残すため）
     ...(htmlToText(current.description ?? '') === input.description ? {} : { description: escapeText(input.description) }),
   })

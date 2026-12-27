@@ -97,6 +97,8 @@ export function parseCalendarEvent(e: CalendarEventInput): ParseResult {
   const looksLikeReservation = hasReservationLabel || titleParty !== null || /様|リッツ|サンクチュアリ|JTB/.test(title)
   if (!looksLikeReservation) return { kind: 'ignore' }
   if (types.length === 0) {
+    // 参拝だけの予定は予約にしない（予約スケジュールには「参拝・行事・その他」として出る）
+    if (/参拝/.test(title)) return { kind: 'ignore' }
     return hasReservationLabel ? { kind: 'unreadable', reason: '内容（護摩・念珠など）がわかりません' } : { kind: 'ignore' }
   }
   if (/キャンセル|取消|取り消し|中止/.test(title)) return { kind: 'ignore' }
