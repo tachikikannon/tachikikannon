@@ -6,7 +6,7 @@ import { nowInJST, parseSlotMinutes, reservationTypeLabel, toDateStr } from '@/l
 import type { ReservationType } from '@/types'
 
 // 予約をGoogleカレンダー（立木観音の「ご予約」）へ反映する（ホームページ → カレンダー）。
-// 反対向き（カレンダーに直接入れた予定の取り込み）は googleCalendarImport.ts。
+// 反対向きは、新しい予定の取り込みが googleCalendarImport.ts、変更・削除の反映が googleCalendarChanges.ts。
 // 件名に種別・人数・お名前、説明欄に連絡先・備考など予約の全情報を載せる（お寺の希望による）。
 // お客様の個人情報が入るため、このカレンダーは一般公開しないこと。
 //
@@ -20,7 +20,7 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 export const TIME_ZONE = 'Asia/Tokyo'
 // 予約枠が30分刻みのため、予定の長さも30分で表示する（実際の所要時間ではない）
 const EVENT_MINUTES = 30
-export const SYNC_COLUMNS = 'id,type,date,time_slot,name,name_kana,phone,email,party_size,notes,status,goma_purpose,locale,created_at,'
+export const SYNC_COLUMNS = 'id,type,date,time_slot,name,name_kana,phone,email,party_size,notes,status,goma_purpose,locale,created_at,updated_at,'
   + 'category:reservation_categories!category_id(name),assignee:admin_profiles!assigned_admin_id(name)'
 
 const STATUS_LABELS: Record<string, string> = {
@@ -43,6 +43,7 @@ export type SyncRow = {
   goma_purpose: string | null
   locale: string | null
   created_at: string
+  updated_at: string
   category: { name: string } | null
   assignee: { name: string | null } | null
 }
@@ -89,7 +90,7 @@ export async function getAccessToken(config: Config): Promise<string> {
 
 // 予約番号から予定のIDを決める。同じ予約は必ず同じ予定になり、二重に登録されない。
 // （予定IDに使える文字は 0-9 と a-v のみのため、ハイフンを除く）
-function eventIdFor(reservationId: string): string {
+export function eventIdFor(reservationId: string): string {
   return `r${reservationId.replace(/-/g, '').toLowerCase()}`
 }
 
@@ -126,10 +127,10 @@ function buildDescription(r: SyncRow): string {
     // 説明欄はHTMLとして解釈されるため、お客様の入力がタグとして働かないよう全角にする
     .replace(/</g, '＜').replace(/>/g, '＞')
   const url = `${process.env.SITE_URL ?? ''}/admin/reservations?id=${r.id}`
-  return `${details}\n\n変更・キャンセルは管理画面で行ってください。\n<a href="${url}">この予約を管理画面で開く</a>`
+  return `${details}\n\n日時・人数・お名前・内容の変更と、削除（キャンセル扱い）は、このカレンダーからもできます。ほかの項目は管理画面で直してください。\n<a href="${url}">この予約を管理画面で開く</a>`
 }
 
-type LabelIds = Map<string, string>
+export type LabelIds = Map<string, string>
 
 // カレンダーに登録されているイベントラベルの「名前 → ID」を読む。
 // 読めなくても予定の登録は続ける（色が付かないだけにとどめる）。
@@ -146,7 +147,24 @@ export async function loadLabelIds(config: Config, token: string): Promise<Label
   }
 }
 
-function buildEvent(r: SyncRow) {
+// ホームページが最後に書き込んだ件名と日時を、予定に見えない形で控えておく。
+// 今の件名・日時と違っていれば、だれかがカレンダーの画面で変更したとわかる。
+export const WRITTEN_PROPERTY = 'written'
+// 読み取れない変更を、同じ内容で何度も知らせないための控え
+export const REPORTED_PROPERTY = 'reported'
+export type EventPoint = { summary: string; start: string } // start: YYYY-MM-DD または YYYY-MM-DDTHH:MM（日本時間）
+export function eventPoint(e: Pick<CalendarEvent, 'summary' | 'start'>): EventPoint {
+  return { summary: (e.summary ?? '').replace(/\s+/g, ' ').trim(), start: (e.start?.dateTime ?? e.start?.date ?? '').slice(0, 16) }
+}
+// Googleの上限（1項目1024文字）に収める
+export const writtenMark = (p: EventPoint) => `${p.start}|${p.summary}`.slice(0, 1000)
+export function readWrittenMark(e: CalendarEvent): EventPoint | null {
+  const mark = e.extendedProperties?.private?.[WRITTEN_PROPERTY]
+  const at = mark?.indexOf('|') ?? -1
+  return mark && at > 0 ? { start: mark.slice(0, at), summary: mark.slice(at + 1) } : null
+}
+
+export function buildEvent(r: SyncRow) {
   const isFixed = r.status === 'confirmed' || r.status === 'completed'
   const label = `${reservationTypeLabel(r.type, r.goma_purpose)} ${r.party_size}名 ${r.name}`.trim()
   const prefix = isFixed ? '' : '【仮】'
@@ -166,11 +184,16 @@ function buildEvent(r: SyncRow) {
         end: { date: null, dateTime: `${r.date}T${clock(minutes + EVENT_MINUTES)}`, timeZone: TIME_ZONE },
       }
 
+  const summary = minutes === null ? `${prefix}${r.time_slot} ${label}` : `${prefix}${label}`
   return {
     ...time,
     status: 'confirmed', // 予定そのものの状態。一度消した予定を復活させるためにも必要
-    summary: minutes === null ? `${prefix}${r.time_slot} ${label}` : `${prefix}${label}`,
+    summary,
     description: buildDescription(r),
+    extendedProperties: { private: {
+      [WRITTEN_PROPERTY]: writtenMark(eventPoint({ summary, start: { date: time.start.date ?? undefined, dateTime: time.start.dateTime ?? undefined } })),
+      [REPORTED_PROPERTY]: '',
+    } as Record<string, string> },
   }
 }
 
@@ -241,14 +264,18 @@ export function reservationIdFor(eventId: string): string {
 }
 
 // from 以降（to を指定したらその日まで）の予定を読む。時刻は日本時間で返る。
+// updatedMin を指定すると、その時刻より後に変更・削除された予定を読む（削除された予定は status が cancelled）。
 export async function listEvents(
-  config: Config, token: string, { from, to, expandRecurring = false }: { from: string; to?: string; expandRecurring?: boolean },
+  config: Config, token: string,
+  { from, to, updatedMin, expandRecurring = false }: { from?: string; to?: string; updatedMin?: string; expandRecurring?: boolean },
 ): Promise<CalendarEvent[]> {
   const events: CalendarEvent[] = []
   let pageToken = ''
   do {
     const query = new URLSearchParams({
-      timeMin: `${from}T00:00:00+09:00`, timeZone: TIME_ZONE, maxResults: '2500',
+      timeZone: TIME_ZONE, maxResults: '2500',
+      ...(from ? { timeMin: `${from}T00:00:00+09:00` } : {}),
+      ...(updatedMin ? { updatedMin, showDeleted: 'true' } : {}),
       ...(to ? { timeMax: `${addDay(to)}T00:00:00+09:00` } : {}),
       ...(expandRecurring ? { singleEvents: 'true', orderBy: 'startTime' } : {}),
       ...(pageToken ? { pageToken } : {}),
@@ -262,7 +289,7 @@ export async function listEvents(
   return events
 }
 
-async function findLinkedEvent(config: Config, token: string, reservationId: string): Promise<CalendarEvent | null> {
+export async function findLinkedEvent(config: Config, token: string, reservationId: string): Promise<CalendarEvent | null> {
   const query = new URLSearchParams({
     privateExtendedProperty: `${LINK_PROPERTY}=${reservationId}`, timeZone: TIME_ZONE,
   })
@@ -273,7 +300,7 @@ async function findLinkedEvent(config: Config, token: string, reservationId: str
   return items?.find(e => reservationIdFor(e.id) === reservationId) ?? null
 }
 
-async function removeEvent(config: Config, token: string, reservationId: string) {
+export async function removeEvent(config: Config, token: string, reservationId: string) {
   let res = await callApi(config, token, 'DELETE', `/events/${eventIdFor(reservationId)}`)
   if (res.status === 404) {
     const linked = await findLinkedEvent(config, token, reservationId)
@@ -287,7 +314,7 @@ async function removeEvent(config: Config, token: string, reservationId: string)
 
 // 取り込んだ予定には印を付け、職員が決めた予定の長さ（10:00〜11:00など）を保つ
 function buildLinkedEvent(event: ReturnType<typeof buildEvent>, linked: CalendarEvent, reservationId: string) {
-  const extendedProperties = { private: { [LINK_PROPERTY]: reservationId } }
+  const extendedProperties = { private: { ...event.extendedProperties.private, [LINK_PROPERTY]: reservationId } }
   const length = Date.parse(linked.end?.dateTime ?? '') - Date.parse(linked.start?.dateTime ?? '')
   if (!event.start.dateTime || !(length > 0)) return { ...event, extendedProperties }
   const end = new Date(Date.parse(`${event.start.dateTime}+09:00`) + length)
@@ -341,7 +368,8 @@ export async function syncReservationToCalendar(reservationId: string): Promise<
 }
 
 // 今日以降の予約をまとめて反映する（初回の取り込み、反映漏れの修復用）。
-export async function syncUpcomingReservationsToCalendar(): Promise<CalendarSyncResult> {
+// exclude: 確認待ちのため、カレンダーの予定に触らない予約
+export async function syncUpcomingReservationsToCalendar(exclude: Set<string> = new Set()): Promise<CalendarSyncResult> {
   const config = getConfig()
   if (!config) return { ok: false, reason: 'not_configured', count: 0, failed: 0 }
   let count = 0
@@ -351,7 +379,7 @@ export async function syncUpcomingReservationsToCalendar(): Promise<CalendarSync
     const { data, error } = await createAdminClient()
       .from('reservations').select(SYNC_COLUMNS).gte('date', toDateStr(nowInJST())).order('date')
     if (error) throw new Error(error.message)
-    const rows = (data ?? []) as unknown as SyncRow[]
+    const rows = ((data ?? []) as unknown as SyncRow[]).filter(r => !exclude.has(r.id))
     const token = await getAccessToken(config)
     const labelIds = await loadLabelIds(config, token)
     missingLabels = Object.keys(RESERVATION_LABELS).filter(name => !labelIds.has(name))

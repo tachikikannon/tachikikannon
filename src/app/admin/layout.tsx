@@ -10,7 +10,7 @@ type NavItem = { href: string; label: string; icon: string; group?: string }
 
 // reservation_search_admin ロールがアクセスできる管理画面パス（完全一致）。
 // ミドルウェア（src/middleware.ts）の許可リストと揃えておくこと。
-const RESERVATION_ADMIN_ALLOWED_PATHS = ['/admin/reservations', '/admin/reservations/schedule']
+const RESERVATION_ADMIN_ALLOWED_PATHS = ['/admin/reservations', '/admin/reservations/schedule', '/admin/reservations/calendar-history']
 
 const RESERVATION_GROUP = '予約・体験'
 const CONTACT_GROUP = 'お問い合わせ'
@@ -49,6 +49,7 @@ const navItems: NavItem[] = [
   // ── 予約・体験 ──
   { href: '/admin/reservations',  label: '予約検索',         icon: '📋', group: RESERVATION_GROUP },
   { href: '/admin/reservations/schedule', label: '予約スケジュール', icon: '🗓️', group: RESERVATION_GROUP },
+  { href: '/admin/reservations/calendar-history', label: 'カレンダーの変更履歴', icon: '↩️', group: RESERVATION_GROUP },
   { href: '/admin/reservations/availability', label: '空き状況の詳細設定', icon: '🕒', group: RESERVATION_GROUP },
   { href: '/admin/reservations/categories', label: '予約区分の管理', icon: '🏷️', group: RESERVATION_GROUP },
   { href: '/admin/blocked-dates', label: '予約不可日',       icon: '🚫', group: RESERVATION_GROUP },

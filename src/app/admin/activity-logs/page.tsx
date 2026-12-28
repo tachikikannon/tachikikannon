@@ -16,6 +16,10 @@ const ACTION_LABELS: Record<string, string> = {
   assign: '担当者変更',
   edit: '編集',
   delete: '削除',
+  calendar_edit: 'カレンダーで変更',
+  calendar_delete: 'カレンダーで削除（キャンセル）',
+  calendar_unreadable: 'カレンダーの変更（読み取れず）',
+  calendar_held: 'カレンダーでの一括削除（確認待ち）',
 }
 const ACTION_COLORS: Record<string, string> = {
   status_change: 'bg-blue-100 text-blue-700',
@@ -34,7 +38,7 @@ const RESERVATION_TYPE_LABELS: Record<string, string> = {
   prayer: '祈願', shakyou: '写経', shabutu: '写仏', jyuzu: '数珠づくり', zazen: '坐禅',
 }
 const FIELD_LABELS: Record<string, string> = {
-  date: '予約日', time_slot: '時間帯', name: 'お名前', name_kana: 'フリガナ',
+  date: '予約日', time_slot: '時間帯', title: '件名（カレンダー）', reason: '理由', start: '日時（カレンダー）', status: 'ステータス', goma_purpose: '祈願の内容', name: 'お名前', name_kana: 'フリガナ',
   email: 'メール', phone: '電話番号', party_size: '人数', notes: 'メモ',
   category_id: '区分', type: '予約種別', locale: '言語',
   subject: '件名', message: '本文', source: '種別',
@@ -53,7 +57,7 @@ export default function AdminActivityLogsPage() {
   const [loadingLogs, setLoadingLogs] = useState(true)
 
   const [targetFilter, setTargetFilter] = useState<'all' | TargetTable>('all')
-  const [actionFilter, setActionFilter] = useState<'all' | 'status_change' | 'assign' | 'edit' | 'delete'>('all')
+  const [actionFilter, setActionFilter] = useState<'all' | 'status_change' | 'assign' | 'edit' | 'delete' | 'calendar_edit' | 'calendar_delete'>('all')
   const [actorFilter, setActorFilter] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -107,7 +111,14 @@ export default function AdminActivityLogsPage() {
   }
   const categoryName = (id: string | null) => categories.find(c => c.id === id)?.name ?? '区分なし'
 
+  // カレンダーからの変更は専用の記録があるため、同時に自動で残る「システム」の記録は重ねて出さない
+  const calendarLogs = logs.filter(l => l.action === 'calendar_edit' || l.action === 'calendar_delete')
+  const visibleLogs = logs.filter(l => l.actor_id || !['edit', 'status_change'].includes(l.action)
+    || !calendarLogs.some(c => c.target_id === l.target_id
+      && Math.abs(Date.parse(c.created_at) - Date.parse(l.created_at)) < 10000))
+
   function targetLabel(log: AdminActivityLog) {
+    if (log.action === 'calendar_held') return `予定が一度に${(log.new_value as { ids?: string[] } | null)?.ids?.length ?? 0}件消されました`
     if (log.action === 'delete') {
       const snap = log.old_value as Record<string, unknown> | null
       if (!snap) return '（削除されたデータの記録がありません）'
@@ -145,7 +156,8 @@ export default function AdminActivityLogsPage() {
   }
 
   function renderDiff(log: AdminActivityLog) {
-    if (log.action === 'status_change') {
+    if (log.action === 'calendar_held') return null
+    if (log.action === 'status_change' || log.action === 'calendar_delete') {
       const labels = log.target_table === 'reservations' ? RESERVATION_STATUS_LABELS : CONTACT_STATUS_LABELS
       const oldS = (log.old_value as { status?: string } | null)?.status
       const newS = (log.new_value as { status?: string } | null)?.status
@@ -233,6 +245,8 @@ export default function AdminActivityLogsPage() {
             <option value="assign">担当者変更</option>
             <option value="edit">編集</option>
             <option value="delete">削除</option>
+            <option value="calendar_edit">カレンダーで変更</option>
+            <option value="calendar_delete">カレンダーで削除</option>
           </select>
         </div>
         <div>
@@ -257,7 +271,7 @@ export default function AdminActivityLogsPage() {
 
       <div className="bg-white rounded-xl shadow overflow-hidden">
         <ul className="divide-y divide-gray-100">
-          {logs.map(log => (
+          {visibleLogs.map(log => (
             <li key={log.id} className="px-5 py-4">
               <div className="flex items-start justify-between gap-3 flex-wrap mb-2">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -267,7 +281,7 @@ export default function AdminActivityLogsPage() {
                   <span className="badge bg-gray-100 text-gray-600">
                     {log.target_table ? TABLE_LABELS[log.target_table as TargetTable] : ''}
                   </span>
-                  <span className="text-sm font-medium text-navy">{actorName(log.actor_id)}</span>
+                  <span className="text-sm font-medium text-navy">{log.action.startsWith('calendar_') ? 'Googleカレンダー' : actorName(log.actor_id)}</span>
                   <span className="text-xs text-gray-400">が変更</span>
                 </div>
                 <span className="text-xs text-gray-400 whitespace-nowrap">

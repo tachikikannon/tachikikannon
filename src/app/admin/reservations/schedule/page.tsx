@@ -87,6 +87,9 @@ export default function AdminReservationSchedulePage() {
   // 参拝・行事・その他の入力画面。'new' は追加、予定を入れると変更
   const [otherForm, setOtherForm] = useState<OtherCalendarEvent | 'new' | null>(null)
   const [otherEventsError, setOtherEventsError] = useState(false)
+  // カレンダーでの変更のうち、確認が必要なもの（読み取れない変更・まとめて消された予定）
+  const [calendarChecks, setCalendarChecks] = useState<{ title: string; date: string; reason: string }[]>([])
+  const [heldDeletions, setHeldDeletions] = useState<{ title: string; date: string }[]>([])
   const loadSeq = useRef(0)
   const otherSeq = useRef(0)
   const statusSaving = useRef(false)
@@ -243,25 +246,31 @@ export default function AdminReservationSchedulePage() {
 
   // 今日以降の予約をまとめてGoogleカレンダーへ反映する（初回の取り込み・反映漏れの修復用）。
   // ふだんは予約の登録・変更のたびに自動で反映されるため、押す必要はない。
-  async function syncCalendar() {
+  // deletions: まとめて消された予定の扱い（cancel: キャンセルにする／restore: カレンダーに戻す）
+  async function syncCalendar(deletions?: 'cancel' | 'restore') {
     setCalendarSyncing(true)
     setCalendarNotice(null)
     setCalendarSkipped([])
+    setCalendarChecks([])
+    setHeldDeletions([])
     setMissingLabels([])
     try {
       const res = await fetch('/api/calendar/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ all: true }),
+        body: JSON.stringify({ all: true, deletions }),
       })
       const data = await res.json()
       const imported = data.imported as { ok: boolean; imported: number; skipped: { title: string; date: string; reason: string }[] } | undefined
+      const changes = data.changes as { ok: boolean; edited: number; cancelled: number; held: { title: string; date: string }[]; notices: { title: string; date: string; reason: string }[] } | undefined
       setCalendarSkipped(imported?.skipped ?? [])
+      setCalendarChecks(changes?.notices ?? [])
+      setHeldDeletions(changes?.held ?? [])
       setMissingLabels(data.missingLabels ?? [])
-      if (imported?.imported) load()
+      if (imported?.imported || changes?.edited || changes?.cancelled) load()
       loadOtherEvents()
-      if (data.ok && imported?.ok === false) setCalendarNotice('Googleカレンダーの予定に、取り込めなかったものがあります。もう一度お試しください')
-      else if (data.ok) setCalendarNotice(`今日以降の予約${data.count}件をGoogleカレンダーに反映しました（カレンダーから新しく取り込んだ予約：${imported?.imported ?? 0}件）`)
+      if (data.ok && (imported?.ok === false || changes?.ok === false)) setCalendarNotice('Googleカレンダーの内容に、取り込めなかったものがあります。もう一度お試しください')
+      else if (data.ok) setCalendarNotice(`今日以降の予約${data.count}件をGoogleカレンダーに反映しました（カレンダーから取り込んだもの：新しい予約${imported?.imported ?? 0}件・変更${changes?.edited ?? 0}件・削除${changes?.cancelled ?? 0}件）`)
       else if (data.reason === 'not_configured') setCalendarNotice('Googleカレンダー連携の初期設定がまだ済んでいません')
       else setCalendarNotice(`Googleカレンダーに反映できなかった予約があります（成功${data.count ?? 0}件・失敗${data.failed ?? 0}件）`)
     } catch {
@@ -325,7 +334,7 @@ export default function AdminReservationSchedulePage() {
             </button>
           )}
           {canEdit && (
-            <button onClick={syncCalendar} disabled={calendarSyncing}
+            <button onClick={() => syncCalendar()} disabled={calendarSyncing}
               className="px-3 py-1.5 rounded border bg-white text-xs hover:bg-gray-50 disabled:opacity-50">
               {calendarSyncing ? '同期中…' : 'Googleカレンダーと同期'}
             </button>
@@ -337,6 +346,27 @@ export default function AdminReservationSchedulePage() {
         <p role="alert" className="mb-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
           Googleカレンダー「ご予約」に次のラベルが無いため、色が付きません：{missingLabels.join('、')}
         </p>
+      )}
+      {heldDeletions.length > 0 && (
+        <div role="alert" className="mb-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
+          <p className="font-medium">Googleカレンダーで、予定が一度に{heldDeletions.length}件消されています。予約はまだキャンセルにしていません</p>
+          <ul className="list-disc pl-5 mt-1 space-y-0.5">
+            {heldDeletions.map((h, i) => <li key={i}>{h.date} {h.title}</li>)}
+          </ul>
+          <div className="flex flex-wrap gap-2 mt-3">
+            <button onClick={() => syncCalendar('restore')} disabled={calendarSyncing} className="btn-primary text-xs px-4 py-1.5 disabled:opacity-50">カレンダーに戻す</button>
+            <button onClick={() => { if (confirm(`${heldDeletions.length}件の予約をキャンセルにしますか？`)) syncCalendar('cancel') }} disabled={calendarSyncing}
+              className="px-4 py-1.5 rounded border border-red-300 bg-white text-xs disabled:opacity-50">すべてキャンセルにする</button>
+          </div>
+        </div>
+      )}
+      {calendarChecks.length > 0 && (
+        <div role="alert" className="mb-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
+          <p className="font-medium">確認が必要なカレンダーの予定があります（予約は変えていません）</p>
+          <ul className="list-disc pl-5 mt-1 space-y-0.5">
+            {calendarChecks.map((s, i) => <li key={i}>{s.date}「{s.title}」：{s.reason}</li>)}
+          </ul>
+        </div>
       )}
       {calendarSkipped.length > 0 && (
         <div role="alert" className="mb-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">

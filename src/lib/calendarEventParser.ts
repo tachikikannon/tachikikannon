@@ -115,7 +115,7 @@ export function parseCalendarEvent(e: CalendarEventInput): ParseResult {
 
   // 管理画面から反映した予定をコピーしたものは、説明欄が自動で書いた内容なので備考には写さない
   const fullDescription = htmlToText(e.description)
-  const isCopied = fullDescription.includes('変更・キャンセルは管理画面で行ってください')
+  const isCopied = /変更・キャンセルは管理画面で行ってください|この予約を管理画面で開く/.test(fullDescription)
   const description = isCopied ? '' : fullDescription
   const contactText = `${title}\n${fullDescription.replace(/^予約番号.*$/gm, '').replace(/https?:\/\/\S+/g, '')}`.normalize('NFKC')
   const email = contactText.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)?.[0] ?? ''

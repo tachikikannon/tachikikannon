@@ -7,7 +7,7 @@ const intlMiddleware = createIntlMiddleware(routing)
 
 // reservation_search_admin ロールがアクセスできる管理画面パス（完全一致）。
 // サイドバーのフィルタ（src/app/admin/layout.tsx）と揃えておくこと。
-const RESERVATION_ADMIN_ALLOWED_PATHS = ['/admin/reservations', '/admin/reservations/schedule']
+const RESERVATION_ADMIN_ALLOWED_PATHS = ['/admin/reservations', '/admin/reservations/schedule', '/admin/reservations/calendar-history']
 
 async function adminAuthMiddleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })

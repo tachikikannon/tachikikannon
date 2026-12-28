@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server'
+import { applyCalendarChanges } from '@/lib/googleCalendarChanges'
 import { importCalendarEvents } from '@/lib/googleCalendarImport'
 
-// Vercelの定期実行（vercel.json）から5分ごとに呼ばれ、カレンダーに直接入った予定を予約に取り込む。
+// Vercelの定期実行（vercel.json）から5分ごとに呼ばれ、カレンダーでの変更・削除と、
+// 直接入った新しい予定を予約に反映する。
 // 外から値を受け取らず、何度実行しても結果が変わらず、件数しか返さないため、鍵なしでも動くようにしている。
 // 環境変数 CRON_SECRET を設定すると、Vercelからの呼び出しだけに限定される。
 export const dynamic = 'force-dynamic'
@@ -18,6 +20,11 @@ export async function GET(req: Request) {
   // 続けて呼ばれても、GoogleやSupabaseに負荷をかけないようにする
   if (Date.now() - lastRunAt < MIN_INTERVAL_MS) return NextResponse.json({ ok: true, throttled: true })
   lastRunAt = Date.now()
+  // 先に削除を反映する（消して入れ直した予定が「同じ予約がある」と判定されないように）
+  const changes = await applyCalendarChanges()
   const { ok, imported, failed, skipped } = await importCalendarEvents()
-  return NextResponse.json({ ok, imported, failed, skipped: skipped.length })
+  return NextResponse.json({
+    ok: ok && changes.ok, imported, failed: failed + changes.failed, skipped: skipped.length,
+    edited: changes.edited, cancelled: changes.cancelled, held: changes.held.length, notices: changes.notices.length,
+  })
 }
