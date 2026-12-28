@@ -1,4 +1,4 @@
-import { parseCalendarEvent } from '@/lib/calendarEventParser'
+import { isTentativeTitle, parseCalendarEvent } from '@/lib/calendarEventParser'
 import { GOMA_PURPOSE_OPTIONS, parseSlotMinutes, reservationTypeLabel } from '@/lib/reservationSlots'
 import type { EventPoint } from '@/lib/googleCalendar'
 import type { ReservationType } from '@/types'
@@ -13,6 +13,7 @@ export type EditableFields = {
   goma_purpose: string | null
   party_size: number
   name: string
+  status: string
 }
 export type EditResult = { kind: 'patch'; patch: Partial<EditableFields> } | { kind: 'unreadable'; reason: string }
 
@@ -28,6 +29,7 @@ type Read = {
   goma: string
   party: number | null // null: 書かれていない（変更しない）
   name: string | null
+  tentative: boolean // 【仮】が付いている
 }
 
 const TITLES = new Map<string, { type: ReservationType; goma: string }>([
@@ -35,7 +37,7 @@ const TITLES = new Map<string, { type: ReservationType; goma: string }>([
   ...(['shakyou', 'shabutu', 'jyuzu', 'zazen'] as const).map(type => [reservationTypeLabel(type), { type, goma: '' }] as const),
 ])
 // ホームページが書く件名の形：【仮】午前 写経 3名 お名前
-const TITLE_RE = new RegExp(`^(?:【仮】)?(?:(午前|午後) )?(${[...TITLES.keys()].join('|')}) (\\d+)名(?: (.*))?$`)
+const TITLE_RE = new RegExp(`^(【仮】|【未確認】)?(?:(午前|午後) )?(${[...TITLES.keys()].join('|')}) (\\d+)名(?: (.*))?$`)
 
 const normalizeName = (name: string) => name.normalize('NFKC').replace(/\s|様|さま/g, '')
 
@@ -44,7 +46,7 @@ function read(p: EventPoint): Read | string {
   const clock = p.start.length > 10 ? `${Number(p.start.slice(11, 13))}:${p.start.slice(14, 16)}` : null
   const m = p.summary.match(TITLE_RE)
   if (m) {
-    return { date, clock, half: m[1] ?? null, ...TITLES.get(m[2])!, party: Number(m[3]), name: m[4]?.trim() || null }
+    return { date, clock, half: m[2] ?? null, ...TITLES.get(m[3])!, party: Number(m[4]), name: m[5]?.trim() || null, tentative: m[1] === '【仮】' }
   }
   // 人が自由に書き直した件名
   if (/キャンセル|取消|取り消し|中止/.test(p.summary)) return 'キャンセルと書かれています。キャンセルするときは、予定を削除してください'
@@ -58,6 +60,7 @@ function read(p: EventPoint): Read | string {
     type: v.type, goma: v.goma_purpose ?? '',
     party: /\d\s*(?:名|人)/.test(p.summary.normalize('NFKC')) ? v.party_size : null,
     name: v.name === 'お名前未記入' ? null : v.name,
+    tentative: isTentativeTitle(p.summary),
   }
 }
 
@@ -98,6 +101,12 @@ export function readCalendarEdit(base: EventPoint, now: EventPoint, ours: EventP
     patch.party_size = n.party
   }
   if (n.name !== null && normalizeName(n.name) !== normalizeName(b.name ?? '') && o.name === b.name) patch.name = n.name
+
+  // 【仮】の付け外し。未確認の予約は、お客様への確定メールが要るため、カレンダーからは確定にしない
+  if (n.tentative !== b.tentative && o.tentative === b.tentative) {
+    if (n.tentative && row.status !== 'completed') patch.status = 'provisional'
+    if (!n.tentative && row.status === 'provisional') patch.status = 'confirmed'
+  }
 
   for (const key of Object.keys(patch) as (keyof EditableFields)[]) if (patch[key] === row[key]) delete patch[key]
   return { kind: 'patch', patch }

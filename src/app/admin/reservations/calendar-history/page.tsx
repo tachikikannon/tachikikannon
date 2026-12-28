@@ -21,7 +21,8 @@ const ACTIONS = {
   calendar_delete: { label: '削除 → キャンセル', color: 'bg-red-100 text-red-700' },
   calendar_unreadable: { label: '読み取れない変更', color: 'bg-gray-100 text-gray-600' },
 }
-const FIELD_LABELS: Record<string, string> = { date: '日付', time_slot: '時間', party_size: '人数', name: 'お名前' }
+const FIELD_LABELS: Record<string, string> = { date: '日付', time_slot: '時間', party_size: '人数', name: 'お名前', status: '状態' }
+const STATUS_LABELS: Record<string, string> = { unconfirmed: '未確認', pending: '未確認', provisional: '仮予約', in_progress: '対応中', confirmed: '予約確定' }
 const STATE_TEXT: Partial<Record<Item['state'], string>> = {
   restored: '元に戻しました',
   changed: 'このあとに予約が変更されています',
@@ -38,7 +39,7 @@ function changesOf(item: Item): string[] {
   }
   if (item.action === 'calendar_delete' || !before || !after) return []
   const lines = Object.keys(FIELD_LABELS).filter(k => k in after).map(k => {
-    const show = (v: string | number | null) => k === 'date' ? dateLabel(String(v)) : k === 'party_size' ? `${v}名` : String(v ?? '')
+    const show = (v: string | number | null) => k === 'date' ? dateLabel(String(v)) : k === 'party_size' ? `${v}名` : k === 'status' ? STATUS_LABELS[String(v)] ?? String(v) : String(v ?? '')
     return `${FIELD_LABELS[k]}：${show(before[k])} → ${show(after[k])}`
   })
   if ('type' in after || 'goma_purpose' in after) {

@@ -23,7 +23,7 @@ const EVENT_MINUTES = 30
 export const SYNC_COLUMNS = 'id,type,date,time_slot,name,name_kana,phone,email,party_size,notes,status,goma_purpose,locale,created_at,updated_at,'
   + 'category:reservation_categories!category_id(name),assignee:admin_profiles!assigned_admin_id(name)'
 
-const STATUS_LABELS: Record<string, string> = {
+export const STATUS_LABELS: Record<string, string> = {
   unconfirmed: '未確認', pending: '未確認', provisional: '仮予約', in_progress: '対応中',
   confirmed: '予約確定', completed: '完了', cancelled: 'キャンセル',
 }
@@ -127,7 +127,7 @@ function buildDescription(r: SyncRow): string {
     // 説明欄はHTMLとして解釈されるため、お客様の入力がタグとして働かないよう全角にする
     .replace(/</g, '＜').replace(/>/g, '＞')
   const url = `${process.env.SITE_URL ?? ''}/admin/reservations?id=${r.id}`
-  return `${details}\n\n日時・人数・お名前・内容の変更と、削除（キャンセル扱い）は、このカレンダーからもできます。ほかの項目は管理画面で直してください。\n<a href="${url}">この予約を管理画面で開く</a>`
+  return `${details}\n\n日時・人数・お名前・内容の変更と、削除（キャンセル扱い）は、このカレンダーからもできます。件名の頭に【仮】を付けると仮予約（枠は確保しません）、外すと予約確定になります。ほかの項目は管理画面で直してください。\n<a href="${url}">この予約を管理画面で開く</a>`
 }
 
 export type LabelIds = Map<string, string>
@@ -167,7 +167,8 @@ export function readWrittenMark(e: CalendarEvent): EventPoint | null {
 export function buildEvent(r: SyncRow) {
   const isFixed = r.status === 'confirmed' || r.status === 'completed'
   const label = `${reservationTypeLabel(r.type, r.goma_purpose)} ${r.party_size}名 ${r.name}`.trim()
-  const prefix = isFixed ? '' : '【仮】'
+  // 【仮】は枠を確保しない仮予約だけに付ける。カレンダーで付け外しすると、予約の状態も変わる
+  const prefix = isFixed ? '' : r.status === 'provisional' ? '【仮】' : '【未確認】'
   const minutes = parseSlotMinutes(r.time_slot)
   const clock = (m: number) =>
     `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`

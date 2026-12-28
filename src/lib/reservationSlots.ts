@@ -114,6 +114,10 @@ function halfHourSlots(startHour: number, endHour: number): string[] {
   return slots
 }
 
+// 枠を使わない状態。仮予約は予定として表示するだけで、枠は確保しない
+export const FREE_STATUSES = ['provisional', 'cancelled'] as const
+export const holdsSlot = (status: string) => !(FREE_STATUSES as readonly string[]).includes(status)
+
 // gomaPurpose: 護摩祈願（type='prayer'）の内容。新車祈願だけは受付時間が長く、
 // 9:00〜14:00まで30分刻みで受け付ける（それ以外の内容は9:00〜11:30）。
 // 枠・定員・前後バッファは護摩祈願全体で共通（同じ護摩祈願の予約として数える）。

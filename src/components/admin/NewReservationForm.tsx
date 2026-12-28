@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase'
 import { useAdminProfile } from '@/lib/useAdminProfile'
 import { requestCalendarSync } from '@/lib/requestCalendarSync'
 import AdminSlotPicker from '@/components/admin/AdminSlotPicker'
-import { GOMA_PURPOSE_OPTIONS, getTimeSlots } from '@/lib/reservationSlots'
+import { FREE_STATUSES, GOMA_PURPOSE_OPTIONS, getTimeSlots, holdsSlot } from '@/lib/reservationSlots'
 import type { ReservationCategory, ReservationStatus, ReservationType } from '@/types'
 
 const TYPES: { value: ReservationType; label: string }[] = [
@@ -69,13 +69,14 @@ export default function NewReservationForm({ initialDate, onCreated }: Props) {
   // 入力時に忠告文を出す（送信自体は止めない）。
   useEffect(() => {
     const ritsCategoryId = categories.find(c => c.name.includes('リッツ'))?.id
-    if (!ritsCategoryId || newRes.category_id !== ritsCategoryId || !newRes.date || !newRes.time_slot) {
+    if (!ritsCategoryId || newRes.category_id !== ritsCategoryId || !newRes.date || !newRes.time_slot || !holdsSlot(newRes.status)) {
       setRitsWarning(null)
       return
     }
     supabase.from('reservations').select('type,category_id')
       .eq('date', newRes.date).eq('time_slot', newRes.time_slot)
       .in('type', ['jyuzu', 'prayer'])
+      .not('status', 'in', `(${FREE_STATUSES.join(',')})`)
       .then(({ data }) => {
         const others = (data ?? []).filter(r => r.category_id !== ritsCategoryId)
         const hasJyuzu = others.some(r => r.type === 'jyuzu')
@@ -85,7 +86,7 @@ export default function NewReservationForm({ initialDate, onCreated }: Props) {
           : null)
       })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newRes.category_id, newRes.date, newRes.time_slot, categories])
+  }, [newRes.category_id, newRes.date, newRes.time_slot, newRes.status, categories])
 
   async function submitCreate() {
     if (!newRes.date || !newRes.time_slot) {
@@ -180,6 +181,23 @@ export default function NewReservationForm({ initialDate, onCreated }: Props) {
       </div>
 
       <div className="mb-4">
+        <label className="admin-label">状態</label>
+        <select className="admin-input" value={newRes.status}
+          onChange={e => {
+            const status = e.target.value as ReservationStatus
+            // 埋まっている枠を選べるのは仮予約だけなので、ほかの状態に変えたら時間を選び直してもらう
+            setNewRes(f => ({ ...f, status, time_slot: !holdsSlot(f.status) && holdsSlot(status) ? '' : f.time_slot }))
+          }}>
+          {STATUS_OPTIONS.map(s => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+        </select>
+        <p className="text-[11px] text-gray-400 mt-1">
+          {newRes.status === 'provisional'
+            ? '仮予約は、枠を確保せず、予定として表示するだけです。決まったら「予約確定」に変えてください。'
+            : '電話等で直接受けた予約は「予約確定」のままで問題ありません。枠を確保せず表示だけするときは「仮予約」を選んでください。'}
+        </p>
+      </div>
+
+      <div className="mb-4">
         <label className="admin-label">日時</label>
         <AdminSlotPicker
           reservationType={newRes.type}
@@ -188,6 +206,7 @@ export default function NewReservationForm({ initialDate, onCreated }: Props) {
           selectedTime={newRes.time_slot}
           onSelectSlot={(date, time_slot) => setNewRes(f => ({ ...f, date, time_slot }))}
           initialDate={initialDate}
+          tentative={newRes.status === 'provisional'}
         />
         {newRes.date && newRes.time_slot && (
           <p className="text-xs text-navy bg-navy/5 rounded px-2 py-1.5 mt-2">
@@ -214,15 +233,6 @@ export default function NewReservationForm({ initialDate, onCreated }: Props) {
         <textarea className="admin-input min-h-[70px]" value={newRes.notes}
           onChange={e => setNewRes(f => ({ ...f, notes: e.target.value }))} />
       </div>
-      <div className="mb-5">
-        <label className="admin-label">状態</label>
-        <select className="admin-input" value={newRes.status}
-          onChange={e => setNewRes(f => ({ ...f, status: e.target.value as ReservationStatus }))}>
-          {STATUS_OPTIONS.map(s => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
-        </select>
-        <p className="text-[11px] text-gray-400 mt-1">電話等で直接受けた予約は「予約確定」のままで問題ありません。</p>
-      </div>
-
       {ritsWarning && (
         <p className="text-amber-700 bg-amber-50 border border-amber-200 rounded-lg text-sm p-3 mb-3">
           ⚠️ {ritsWarning}

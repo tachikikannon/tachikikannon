@@ -2,6 +2,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { sendLinePush } from '@/lib/line'
+import { STATUS_LABELS } from '@/lib/googleCalendar'
 import { matchesValues } from '@/lib/calendarEventEdits'
 import { nowInJST, reservationTypeLabel, toDateStr } from '@/lib/reservationSlots'
 import type { ReservationType } from '@/types'
@@ -16,7 +17,7 @@ type Values = Record<string, string | number | null>
 type Row = Values & { id: string; type: ReservationType; goma_purpose: string | null; date: string; time_slot: string; party_size: number; name: string }
 type Log = { action: string; target_id: string | null; old_value: Values | null; new_value: (Values & { ids?: string[] }) | null }
 
-const FIELD_LABELS: Record<string, string> = { date: '日付', time_slot: '時間', party_size: '人数', name: 'お名前' }
+const FIELD_LABELS: Record<string, string> = { date: '日付', time_slot: '時間', party_size: '人数', name: 'お名前', status: '状態' }
 
 function describeLog(log: Log, rows: Map<string, Row>): string | null {
   if (log.action === 'calendar_held') {
@@ -32,7 +33,10 @@ function describeLog(log: Log, rows: Map<string, Row>): string | null {
   const after = log.new_value ?? {}
   const undone = matchesValues(row, before) ? '（元に戻し済み）' : ''
   if (log.action === 'calendar_delete') return `■削除 → キャンセル${undone}\n${title}`
-  const changes = Object.keys(FIELD_LABELS).filter(k => k in after).map(k => `${FIELD_LABELS[k]}: ${before[k]} → ${after[k]}`)
+  const changes = Object.keys(FIELD_LABELS).filter(k => k in after).map(k => {
+    const show = (v: string | number | null) => k === 'status' ? STATUS_LABELS[String(v)] ?? v : v
+    return `${FIELD_LABELS[k]}: ${show(before[k])} → ${show(after[k])}`
+  })
   if ('type' in after || 'goma_purpose' in after) {
     const show = (v: Values) => reservationTypeLabel((v.type ?? row.type) as ReservationType, v.goma_purpose as string | null)
     changes.push(`内容: ${show(before)} → ${show(after)}`)

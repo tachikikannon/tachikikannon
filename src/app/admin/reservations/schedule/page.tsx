@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase'
 import { useAdminProfile } from '@/lib/useAdminProfile'
 import { getTimeSlots, nowInJST, reservationTypeLabel, GOMA_PURPOSE_OPTIONS } from '@/lib/reservationSlots'
 import { updateReservationStatus } from '@/lib/reservationStatus'
+import { confirmTakingSlot } from '@/lib/slotConflict'
 import { requestCalendarSync } from '@/lib/requestCalendarSync'
 import { OTHER_EVENT_LABELS, RESERVATION_LABELS, reservationLabelName } from '@/lib/reservationLabels'
 import NewReservationForm from '@/components/admin/NewReservationForm'
@@ -194,6 +195,7 @@ export default function AdminReservationSchedulePage() {
     setStatusError(null)
     setMailNotice(null)
     const target = list.find(r => r.id === id)
+    if (target && !(await confirmTakingSlot(supabase, target, status))) { statusSaving.current = false; return }
     const result = await updateReservationStatus(supabase, id, status)
     statusSaving.current = false
     if (!result.ok) {
@@ -427,6 +429,7 @@ export default function AdminReservationSchedulePage() {
                       {visible.map(r => (
                         <div key={r.id} {...tagProps(r)}>
                           {r.status === 'unconfirmed' || r.status === 'pending' ? '● ' : ''}
+                          {r.status === 'provisional' ? '【仮】' : ''}
                           {reservationTypeLabel(r.type, r.goma_purpose)} {r.name}
                         </div>
                       ))}
@@ -703,7 +706,7 @@ export default function AdminReservationSchedulePage() {
                 </div>
                 {pendingStatus && pendingStatus !== detail.status && (
                   <div className="mt-3 flex items-center gap-2 flex-wrap">
-                    <span className="text-xs text-gray-500">「{STATUS_LABELS[pendingStatus]}」に変更しますか？</span>
+                    <span className="text-xs text-gray-500">「{STATUS_LABELS[pendingStatus]}」に変更しますか？{pendingStatus === 'provisional' && '（枠は確保されなくなります）'}</span>
                     <button onClick={() => { updateStatus(detail.id, pendingStatus); setPendingStatus(null) }}
                       className="btn-primary text-xs px-3 py-1.5">確定する</button>
                     <button onClick={() => setPendingStatus(null)} className="text-xs text-gray-400 underline">キャンセル</button>

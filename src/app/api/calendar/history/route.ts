@@ -4,7 +4,8 @@ import { createAdminClient } from '@/lib/supabase-admin'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 import { syncReservationToCalendar } from '@/lib/googleCalendar'
 import { matchesValues as matches } from '@/lib/calendarEventEdits'
-import { nowInJST, parseSlotMinutes, toDateStr } from '@/lib/reservationSlots'
+import { findSlotConflict, type SlotTarget } from '@/lib/slotConflict'
+import { holdsSlot, nowInJST, toDateStr } from '@/lib/reservationSlots'
 
 // Googleカレンダーでの変更・削除の履歴を返す（GET）・元に戻す（POST）。
 // 編集履歴そのものは super_admin しか読めないため、カレンダーからの分だけをここから見せる。
@@ -50,26 +51,10 @@ export async function GET(req: Request) {
 async function findWarnings(target: Row): Promise<string[]> {
   const warnings: string[] = []
   if (String(target.date) < toDateStr(nowInJST())) warnings.push('戻したあとの日付は、すでに過ぎています。')
-  if (target.status === 'cancelled') return warnings
-  const supabase = createAdminClient()
-  const [{ data: others, error }, { data: capacity, error: capacityError }] = await Promise.all([
-    supabase.from('reservations').select('time_slot,party_size')
-      .eq('date', target.date).eq('type', target.type).neq('status', 'cancelled').neq('id', target.id),
-    supabase.from('capacity_settings').select('max_groups,max_people,buffer_minutes').eq('type', target.type).maybeSingle(),
-  ])
-  if (error || capacityError) throw new Error((error ?? capacityError)!.message)
-  const at = parseSlotMinutes(String(target.time_slot))
-  const same = (others ?? []).filter(o => {
-    const other = parseSlotMinutes(o.time_slot)
-    return o.time_slot === target.time_slot
-      || (at !== null && other !== null && Math.abs(other - at) <= (capacity?.buffer_minutes ?? 0))
-  })
-  if (same.length === 0) return warnings
-  const people = same.reduce((sum, o) => sum + o.party_size, 0)
-  const over = capacity
-    && ((capacity.max_groups && same.length + 1 > capacity.max_groups)
-      || (capacity.max_people && people + Number(target.party_size) > capacity.max_people))
-  warnings.push(`同じ時間帯に、ほかの予約が${same.length}組・${people}名入っています。${over ? '戻すと定員を超えます。' : ''}`)
+  if (!holdsSlot(String(target.status))) return warnings
+  const { groups, people, over } = await findSlotConflict(createAdminClient(), target as unknown as SlotTarget)
+  if (groups === 0) return warnings
+  warnings.push(`同じ時間帯に、ほかの予約が${groups}組・${people}名入っています。${over ? '戻すと定員を超えます。' : ''}`)
   return warnings
 }
 

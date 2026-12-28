@@ -113,14 +113,26 @@ export default function ReservationCalendar({
       .then(({ data }) => setBlockedDates(data ?? []))
 
     // reservations には個人情報が含まれるため未ログインでは直接SELECTできない。
-    // 日付・時間帯・種別・人数だけを返すSECURITY DEFINER関数経由で空き状況を取得する。
-    supabase.rpc('public_reservation_slots', { from_date: from, to_date: to, res_types: [reservationType] })
-      .then(({ data }) => setReservations(data ?? []))
+    // 枠を使っている予約（仮予約・キャンセル以外）の日付・時間帯・人数だけを返すAPIから取得する。
+    // 読めないときは、すべての予約を返すSECURITY DEFINER関数を使う（空いていない枠を空きに見せないため）。
+    let stale = false
+    fetch(`/api/reservations/slots?${new URLSearchParams({ from, to, type: reservationType })}`)
+      .then(res => res.json())
+      .then((data: { ok: boolean; slots: Reservation[] }) => {
+        if (!data.ok) throw new Error('slots')
+        return data.slots
+      })
+      .catch(async () => {
+        const { data } = await supabase.rpc('public_reservation_slots', { from_date: from, to_date: to, res_types: [reservationType] })
+        return (data ?? []) as Reservation[]
+      })
+      .then(slots => { if (!stale) setReservations(slots) })
 
     supabase.from('slot_overrides').select('date,time_slot,is_closed,max_groups,max_people,reserved_groups,reserved_people')
       .gte('date', from).lte('date', to)
       .eq('type', reservationType)
       .then(({ data }) => setOverrides(data ?? []))
+    return () => { stale = true }
   }, [weekStart, reservationType])
 
   function isDateBlocked(dateStr: string) {

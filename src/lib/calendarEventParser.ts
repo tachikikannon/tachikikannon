@@ -52,6 +52,10 @@ const TITLE_WORDS = new RegExp([
 const TIME_RE = /(午前|午後)?\s*(\d{1,2})(?::(\d{2})|時(?:(\d{1,2})分|(半))?)(?:\s*[~〜\-－]\s*(?:午前|午後)?\s*\d{1,2}(?::\d{2}|時(?:\d{1,2}分|半)?)|\s*[~〜])?/
 const PARTY_RE = /(\d+)\s*(?:名|人)(?:様|さま)?/g
 
+// 仮予約の書き方。「仮屋様」のようなお名前と間違えないよう、書き方を限る
+const TENTATIVE_RE = /[【[(]\s*仮(?:予約)?\s*[】\])]|仮予約|^\s*仮(?=[\s:・]|リッツ|サンクチュアリ|JTB|団体|護摩|祈[願祷禱]|新車|安産|七五三|[数念]珠|写経|写仏|[坐座]禅)/g
+export const isTentativeTitle = (title: string) => title.normalize('NFKC').search(TENTATIVE_RE) >= 0
+
 export function htmlToText(html: string): string {
   return html
     .replace(/<br\s*\/?>|<\/(?:p|div|li)>/gi, '\n').replace(/<[^>]*>/g, '')
@@ -129,7 +133,7 @@ export function parseCalendarEvent(e: CalendarEventInput): ParseResult {
 
   let name = title
     .replace(email || /$^/, ' ').replace(phone || /$^/, ' ')
-    .replace(/[【[(]?仮(?:予約)?[】\])]/g, ' ').replace(/仮予約/g, ' ')
+    .replace(TENTATIVE_RE, ' ').replace(/【未確認】/g, ' ')
     .replace(/(?:大人|子供|子ども|小人)?\s*\d+\s*(?:名|人)(?:様|さま)?/g, ' ')
     .replace(/\d{1,2}(?:\/|月)\d{1,2}日?/g, ' ')
     .replace(new RegExp(TIME_RE.source, 'g'), ' ').replace(/午前|午後/g, ' ')
@@ -158,7 +162,7 @@ export function parseCalendarEvent(e: CalendarEventInput): ParseResult {
         description,
         `Googleカレンダーから取り込み：${e.title.trim()}${range}`,
       ].filter(Boolean).join('\n'),
-      status: /仮/.test(title) ? 'provisional' : 'confirmed',
+      status: isTentativeTitle(title) ? 'provisional' : /【未確認】/.test(title) ? 'unconfirmed' : 'confirmed',
       categoryName,
     },
   }

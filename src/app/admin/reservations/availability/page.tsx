@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useAdminProfile } from '@/lib/useAdminProfile'
-import { getAllTimeSlots, blockedDateMatchesType, nowInJST, toDateStr, getMonday } from '@/lib/reservationSlots'
+import { FREE_STATUSES, getAllTimeSlots, blockedDateMatchesType, nowInJST, toDateStr, getMonday } from '@/lib/reservationSlots'
 import type { ReservationType, SlotOverride } from '@/types'
 
 const TYPES: { value: ReservationType; label: string }[] = [
@@ -47,7 +47,8 @@ export default function AvailabilityPage() {
 
     const [{ data: bd }, { data: rs }, { data: cap }, { data: ov }] = await Promise.all([
       supabase.from('blocked_dates').select('date,type,reason').gte('date', from).lte('date', to),
-      supabase.from('reservations').select('date,time_slot,party_size').eq('type', type).gte('date', from).lte('date', to),
+      supabase.from('reservations').select('date,time_slot,party_size').eq('type', type).gte('date', from).lte('date', to)
+        .not('status', 'in', `(${FREE_STATUSES.join(',')})`),
       supabase.from('capacity_settings').select('max_groups,max_people').eq('type', type).single(),
       supabase.from('slot_overrides').select('*').eq('type', type).gte('date', from).lte('date', to),
     ])

@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
-import { getTimeSlots, blockedDateMatchesType, parseSlotMinutes, nowInJST, toDateStr, getMonday } from '@/lib/reservationSlots'
+import { FREE_STATUSES, getTimeSlots, blockedDateMatchesType, parseSlotMinutes, nowInJST, toDateStr, getMonday } from '@/lib/reservationSlots'
 import type { ReservationType, SlotOverride } from '@/types'
 
 type BlockedDate = { date: string; type: string; reason: string }
@@ -20,9 +20,11 @@ interface Props {
   /** 指定すると、週カレンダーの初期表示をこの日付を含む週にする（例：スケジュール画面で
       選択していた日をそのまま予約登録に引き継ぐ場合）。未指定なら今週を表示する */
   initialDate?: string
+  /** 仮予約の登録。枠を使わないため、埋まっている枠も選べるようにする */
+  tentative?: boolean
 }
 
-export default function AdminSlotPicker({ reservationType, gomaPurpose, selectedDate, selectedTime, onSelectSlot, initialDate }: Props) {
+export default function AdminSlotPicker({ reservationType, gomaPurpose, selectedDate, selectedTime, onSelectSlot, initialDate, tentative = false }: Props) {
   const supabase = createClient()
   const today = nowInJST()
   today.setUTCHours(0, 0, 0, 0)
@@ -54,7 +56,8 @@ export default function AdminSlotPicker({ reservationType, gomaPurpose, selected
     const to = toDateStr(weekDays[6])
     const [{ data: bd }, { data: rs }, { data: cap }, { data: ov }] = await Promise.all([
       supabase.from('blocked_dates').select('date,type,reason').gte('date', from).lte('date', to),
-      supabase.from('reservations').select('date,time_slot,party_size').eq('type', reservationType).gte('date', from).lte('date', to),
+      supabase.from('reservations').select('date,time_slot,party_size').eq('type', reservationType).gte('date', from).lte('date', to)
+        .not('status', 'in', `(${FREE_STATUSES.join(',')})`),
       supabase.from('capacity_settings').select('max_groups,max_people,buffer_minutes').eq('type', reservationType).single(),
       supabase.from('slot_overrides').select('*').eq('type', reservationType).gte('date', from).lte('date', to),
     ])
@@ -228,6 +231,14 @@ export default function AdminSlotPicker({ reservationType, gomaPurpose, selected
                 className="text-xs px-3 py-1.5 rounded bg-navy text-white disabled:opacity-50">
                 受付を再開する
               </button>
+            </div>
+          ) : tentative && (cellFull || cellBufferBlocked) ? (
+            <div className="flex items-center gap-2 flex-wrap">
+              <button type="button" onClick={() => onSelectSlot(cell.date, cell.slot)}
+                className="text-xs px-3 py-1.5 rounded bg-navy text-white">
+                この枠に仮予約を追加
+              </button>
+              <span className="text-xs text-gray-500">ほかの予約で埋まっていますが、仮予約は入れられます</span>
             </div>
           ) : cellFull ? (
             <div>
