@@ -3,6 +3,7 @@ import { requireActiveAdmin } from '@/lib/requireActiveAdmin'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 import { syncReservationToCalendar } from '@/lib/googleCalendar'
+import { matchesValues as matches } from '@/lib/calendarEventEdits'
 import { nowInJST, parseSlotMinutes, toDateStr } from '@/lib/reservationSlots'
 
 // Googleカレンダーでの変更・削除の履歴を返す（GET）・元に戻す（POST）。
@@ -13,10 +14,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const ACTIONS = ['calendar_edit', 'calendar_delete', 'calendar_unreadable']
 const COLUMNS = 'id,type,goma_purpose,date,time_slot,name,party_size,status'
 type Row = Record<string, string | number | null> & { id: string }
-type Values = Record<string, unknown> | null
-
-const matches = (row: Row, values: Values) =>
-  Object.entries(values ?? {}).every(([key, value]) => (row[key] ?? null) === (value ?? null))
 
 export async function GET(req: Request) {
   const denied = await requireActiveAdmin()

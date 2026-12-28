@@ -16,6 +16,10 @@ export type EditableFields = {
 }
 export type EditResult = { kind: 'patch'; patch: Partial<EditableFields> } | { kind: 'unreadable'; reason: string }
 
+// 予約の今の値が、履歴に残した値と同じかどうか
+export const matchesValues = (row: Record<string, unknown>, values: Record<string, unknown> | null) =>
+  Object.entries(values ?? {}).every(([key, value]) => (row[key] ?? null) === (value ?? null))
+
 type Read = {
   date: string
   clock: string | null // H:MM。終日は null

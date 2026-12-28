@@ -1,6 +1,5 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { sendLinePush } from '@/lib/line'
 import { nowInJST, reservationTypeLabel, toDateStr } from '@/lib/reservationSlots'
 import { readCalendarEdit, type EditableFields } from '@/lib/calendarEventEdits'
 import {
@@ -13,7 +12,8 @@ import {
 // Googleカレンダー「ご予約」での変更・削除を、ホームページの予約に反映する。
 // ・日付・時間・内容・人数・お名前の変更 → 予約を書き換える
 // ・予定の削除 → 予約は消さず「キャンセル」にする
-// すべて編集履歴（admin_activity_logs）に残し、LINEで知らせる。履歴の画面から元に戻せる。
+// すべて編集履歴（admin_activity_logs）に残し、履歴の画面から元に戻せる。
+// LINEには1日1回まとめて知らせる（googleCalendarDigest.ts）。
 // お客様へのメールは送らない（連絡するかどうかは職員が判断する）。
 
 // 操作の途中で反映しないよう、最後に触ってからこの時間がたったものだけを自動で反映する
@@ -35,15 +35,12 @@ export type CalendarChangesResult = {
 }
 
 type Supabase = ReturnType<typeof createAdminClient>
-type Context = { config: Config; token: string; labelIds: LabelIds; supabase: Supabase; lines: string[] }
-
-const FIELD_LABELS: Record<string, string> = { date: '日付', time_slot: '時間', party_size: '人数', name: 'お名前' }
+type Context = { config: Config; token: string; labelIds: LabelIds; supabase: Supabase }
 
 function pointOf(row: SyncRow) {
   const e = buildEvent(row)
   return eventPoint({ summary: e.summary, start: { date: e.start.date ?? undefined, dateTime: e.start.dateTime ?? undefined } })
 }
-const describe = (r: SyncRow) => `${reservationTypeLabel(r.type, r.goma_purpose)} ${r.date} ${r.time_slot} ${r.party_size}名 ${r.name}`
 const shortTitle = (r: SyncRow) => `${reservationTypeLabel(r.type, r.goma_purpose)} ${r.party_size}名 ${r.name}`
 
 async function writeLog(supabase: Supabase, action: string, id: string | null, oldValue: object | null, newValue: object | null) {
@@ -83,7 +80,6 @@ async function adoptEdit(
       })
       if (!res.ok) throw new Error(`mark ${res.status}: ${await res.text()}`)
       await writeLog(ctx.supabase, 'calendar_unreadable', row.id, null, { title: now.summary, start: now.start, reason: edit.reason })
-      ctx.lines.push(`■読み取れない変更（予約はそのままです）\n${describe(row)}\nカレンダーの件名: ${now.summary}\n理由: ${edit.reason}`)
     }
     return { kind: 'unreadable', row, reason: edit.reason }
   }
@@ -93,20 +89,7 @@ async function adoptEdit(
   if (!updated) return { kind: 'wait', row }
   const before = Object.fromEntries(keys.map(k => [k, row[k]]))
   await writeLog(ctx.supabase, 'calendar_edit', row.id, before, edit.patch)
-  const changes = keys.filter(k => FIELD_LABELS[k]).map(k => `${FIELD_LABELS[k]}: ${row[k]} → ${updated[k]}`)
-  if (keys.includes('type') || keys.includes('goma_purpose')) {
-    changes.push(`内容: ${reservationTypeLabel(row.type, row.goma_purpose)} → ${reservationTypeLabel(updated.type, updated.goma_purpose)}`)
-  }
-  ctx.lines.push(`■変更\n${describe(row)}\n${changes.join('\n')}`)
   return { kind: 'edited', row: updated }
-}
-
-async function notify(lines: string[]) {
-  if (lines.length === 0) return
-  const shown = lines.slice(0, 10)
-  const rest = lines.length > shown.length ? [`ほか${lines.length - shown.length}件`] : []
-  await sendLinePush(['【Googleカレンダーでの変更】', ...shown, ...rest,
-    `履歴・元に戻す: ${process.env.SITE_URL ?? ''}/admin/reservations/calendar-history`].join('\n\n'))
 }
 
 // 予定に対応する予約番号。予約と関係のない予定は null
@@ -126,7 +109,6 @@ export async function applyCalendarChanges(
   const result: CalendarChangesResult = { ok: true, edited: 0, cancelled: 0, failed: 0, held: [], notices: [], untouched: [] }
   const config = getConfig()
   if (!config) return result
-  const lines: string[] = []
   try {
     const supabase = createAdminClient()
     const today = toDateStr(nowInJST())
@@ -157,7 +139,7 @@ export async function applyCalendarChanges(
       rows.push(...(more ?? []) as unknown as SyncRow[])
     }
 
-    const ctx: Context = { config, token, labelIds, supabase, lines }
+    const ctx: Context = { config, token, labelIds, supabase }
     const removed: { row: SyncRow; event: CalendarEvent }[] = []
     for (const row of rows) {
       try {
@@ -209,7 +191,6 @@ export async function applyCalendarChanges(
           const updated = await updateRow(supabase, row, { status: 'cancelled' })
           if (!updated) { result.untouched.push(row.id); continue }
           await writeLog(supabase, 'calendar_delete', row.id, { status: row.status }, { status: 'cancelled' })
-          lines.push(`■削除 → キャンセルにしました\n${describe(row)}`)
           result.cancelled++
         } catch (err) {
           result.failed++
@@ -221,11 +202,10 @@ export async function applyCalendarChanges(
     console.error('[googleCalendarChanges] failed:', err)
     result.ok = false
   }
-  await notify(lines)
   return { ...result, ok: result.ok && result.failed === 0 }
 }
 
-// まとめて消されたことを一度だけ知らせる
+// まとめて消されたことを、一度だけ記録する
 async function reportHeld(ctx: Context, removed: { row: SyncRow; event: CalendarEvent }[]) {
   const { data, error } = await ctx.supabase.from('admin_activity_logs').select('new_value,created_at')
     .eq('action', 'calendar_held').gte('created_at', new Date(Date.now() - LOOKBACK_MS).toISOString())
@@ -234,16 +214,12 @@ async function reportHeld(ctx: Context, removed: { row: SyncRow; event: Calendar
     (l.new_value as { ids?: string[] } | null)?.ids?.includes(id) && Date.parse(l.created_at) > Date.parse(at))
   if (removed.every(({ row, event }) => reported(row.id, event.updated ?? ''))) return
   await writeLog(ctx.supabase, 'calendar_held', null, null, { ids: removed.map(({ row }) => row.id) })
-  ctx.lines.push(`■予定が一度に${removed.length}件消えています\n操作ミスのおそれがあるため、予約はキャンセルにしていません。\n`
-    + '予約スケジュールの「Googleカレンダーと同期」を押して、キャンセルにするか、予定を戻すかを選んでください。\n'
-    + `${process.env.SITE_URL ?? ''}/admin/reservations/schedule`)
 }
 
 // 管理画面で予約を直したときの反映。直前にカレンダーで変更されていた項目を消さないよう、先に取り入れる
 export async function syncReservationKeepingEdits(reservationId: string): Promise<CalendarSyncResult> {
   const config = getConfig()
   if (config) {
-    const lines: string[] = []
     try {
       const supabase = createAdminClient()
       const { data, error } = await supabase
@@ -255,12 +231,11 @@ export async function syncReservationKeepingEdits(reservationId: string): Promis
         const res = await callApi(config, token, 'GET', `/events/${eventIdFor(row.id)}?timeZone=${encodeURIComponent(TIME_ZONE)}`)
         const own = res.ok ? await res.json() as CalendarEvent : null
         const event = own && own.status !== 'cancelled' ? own : await findLinkedEvent(config, token, row.id)
-        if (event) await adoptEdit({ config, token, labelIds: new Map(), supabase, lines }, row, event, true)
+        if (event) await adoptEdit({ config, token, labelIds: new Map(), supabase }, row, event, true)
       }
     } catch (err) {
       console.error('[googleCalendarChanges] merge failed:', reservationId, err)
     }
-    await notify(lines)
   }
   return syncReservationToCalendar(reservationId)
 }
