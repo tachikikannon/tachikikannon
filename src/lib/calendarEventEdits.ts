@@ -1,4 +1,4 @@
-import { isTentativeTitle, parseCalendarEvent } from '@/lib/calendarEventParser'
+import { isTentativeTitle, parseCalendarEvent, stripTentativeMark } from '@/lib/calendarEventParser'
 import { GOMA_PURPOSE_OPTIONS, parseSlotMinutes, reservationTypeLabel } from '@/lib/reservationSlots'
 import type { EventPoint } from '@/lib/googleCalendar'
 import type { ReservationType } from '@/types'
@@ -46,7 +46,9 @@ function read(p: EventPoint): Read | string {
   const clock = p.start.length > 10 ? `${Number(p.start.slice(11, 13))}:${p.start.slice(14, 16)}` : null
   const m = p.summary.match(TITLE_RE)
   if (m) {
-    return { date, clock, half: m[2] ?? null, ...TITLES.get(m[3])!, party: Number(m[4]), name: m[5]?.trim() || null, tentative: m[1] === '【仮】' }
+    const name = m[5]?.trim() ?? ''
+    const cleanName = stripTentativeMark(name)
+    return { date, clock, half: m[2] ?? null, ...TITLES.get(m[3])!, party: Number(m[4]), name: cleanName || null, tentative: m[1] === '【仮】' || cleanName !== name }
   }
   // 人が自由に書き直した件名
   if (/キャンセル|取消|取り消し|中止/.test(p.summary)) return 'キャンセルと書かれています。キャンセルするときは、予定を削除してください'
