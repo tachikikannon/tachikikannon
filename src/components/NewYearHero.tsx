@@ -14,8 +14,6 @@ interface NewYearHeroProps {
   date: string
   open: string
   close: string
-  /** 「除夜」を題名に含むお知らせのリンク。まだ無いときはボタンを出さない */
-  newsHref?: string
 }
 
 const DIR = '/images/chuzenji/hero/newyear/'
@@ -46,7 +44,7 @@ const TEXT = {
       { label: '本堂', value: '開放しております。ご自由にお参りください。' },
       { label: '元旦護摩', value: '特別元旦護摩札を受けた方は、大黒天堂でご参列いただけます。' },
     ],
-    news: '詳しいご案内', goma: '元旦特別護摩について',
+    goma: '元旦特別護摩について',
     alt: '夜の中禅寺 立木観音 本堂',
   },
   en: {
@@ -58,12 +56,12 @@ const TEXT = {
       { label: 'Main Hall', value: 'Open to all. Please come in and pray freely.' },
       { label: 'Goma', value: "Those who receive a special New Year's goma talisman may attend the rite in Daikokuten Hall." },
     ],
-    news: 'Details', goma: "About the New Year's Goma",
+    goma: "About the New Year's Goma",
     alt: 'The main hall of Chuzenji Tachiki Kannon at night',
   },
 }
 
-export default function NewYearHero({ locale, date, open, close, newsHref }: NewYearHeroProps) {
+export default function NewYearHero({ locale, date, open, close }: NewYearHeroProps) {
   const isJa = locale !== 'en'
   const t = isJa ? TEXT.ja : TEXT.en
   const [{ current, previous }, setSlide] = useState<{ current: number; previous: number | null }>({ current: 0, previous: null })
@@ -148,7 +146,6 @@ export default function NewYearHero({ locale, date, open, close, newsHref }: New
           </dl>
 
           <div className={`${styles.rise} flex flex-wrap gap-2.5 lg:gap-4`} style={{ animationDelay: '2.4s' }}>
-            {newsHref && <Link href={newsHref} className="btn-gold flex-1 whitespace-nowrap text-center !px-4 sm:flex-none sm:!px-6">{t.news}</Link>}
             <Link href="/annual-events/shogatsu" className="btn-outline flex-1 whitespace-nowrap bg-black/30 text-center !px-4 sm:flex-none sm:!px-6">{t.goma}</Link>
           </div>
         </div>

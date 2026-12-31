@@ -218,7 +218,6 @@ export default async function HomePage({
   const newYearEnd = parseJstDateTime(content['newyear_hero_end']) ?? parseJstDateTime(NEW_YEAR_HERO_DEFAULTS.newyear_hero_end)!
   // eslint-disable-next-line react-hooks/purity -- サーバーで描画した時点の時刻が必要
   const newYearPhase = heroPhaseAt(Date.now(), newYearStart, newYearEnd)
-  const newYearNews = (newsList as News[] | null)?.find(n => n.title.includes('除夜'))
   const accessAddress = getLocalizedContent(content, 'access_address', loc)
   const accessCar = getLocalizedContent(content, 'access_car', loc)
   const accessBus = getLocalizedContent(content, 'access_bus', loc)
@@ -308,7 +307,6 @@ export default async function HomePage({
               date={getLocalizedContent(content, 'newyear_hero_date', loc)}
               open={content['newyear_hero_open']}
               close={getLocalizedContent(content, 'newyear_hero_close', loc)}
-              newsHref={newYearNews ? `/news/${newYearNews.id}` : undefined}
             />
           }
           after={gomaHeroMode === 'normal' ? gomaHero : normalHero}
