@@ -98,6 +98,7 @@ export default function AdminReservationsPage() {
   const [dateTo, setDateTo] = useState('')
   const [search, setSearch] = useState('')
   const [mailNotice, setMailNotice] = useState<string | null>(null)
+  const [lineResend, setLineResend] = useState<{ id: string; state: 'sending' | 'sent' | 'failed' } | null>(null)
   const [statusError, setStatusError] = useState<string | null>(null)
   const [pendingStatus, setPendingStatus] = useState<ReservationStatus | null>(null)
   const [isEditing, setIsEditing] = useState(false)
@@ -227,6 +228,16 @@ export default function AdminReservationsPage() {
         })
         .catch(err => { console.error('confirm mail failed:', err); setMailNotice('確定メールの送信に失敗しました') })
     }
+  }
+
+  async function resendLine(id: string) {
+    setLineResend({ id, state: 'sending' })
+    const ok = await fetch('/api/notify/reservation-line', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    }).then(async res => res.ok && (await res.json()).ok === true).catch(() => false)
+    setLineResend({ id, state: ok ? 'sent' : 'failed' })
   }
 
   async function updateAssignee(id: string, assigned_admin_id: string) {
@@ -664,6 +675,21 @@ export default function AdminReservationsPage() {
                 ? <p className="text-sm text-green-700">✉️ お客様に送信済みです</p>
                 : <p className="text-sm text-gray-400">未送信（「予約確定」にすると自動送信されます）</p>}
             </div>
+
+            {canEdit && (
+              <div className="mt-5 border-t pt-4">
+                <p className="text-xs text-gray-500 mb-2">寺務所のLINEグループ</p>
+                <button onClick={() => resendLine(detail.id)}
+                  disabled={lineResend?.id === detail.id && lineResend.state !== 'failed'}
+                  className="text-navy text-sm underline disabled:text-gray-400 disabled:no-underline">LINEにもう一度知らせる</button>
+                <p className="text-[11px] text-gray-400 mt-1">お客様には送られません。</p>
+                {lineResend?.id === detail.id && (
+                  <p role="status" className={`text-xs mt-2 ${lineResend.state === 'failed' ? 'text-red-600' : 'text-gray-600'}`}>
+                    {{ sending: '送信中…', sent: 'LINEに送信しました', failed: '⚠ LINEに送信できませんでした。今月の送信数の上限に達していないかご確認ください。' }[lineResend.state]}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -34,6 +34,12 @@ export type NewReservationNotice = {
   locale?: string | null
 }
 
+// 寺務所のLINEグループに送る文面
+export function buildReservationLineText(r: NewReservationNotice, heading = '【新規予約】'): string {
+  const adminUrl = `${process.env.SITE_URL ?? ''}/admin/reservations${r.id ? `?id=${r.id}` : ''}`
+  return `${heading}${r.locale === 'en' ? '（英語フォーム）' : ''}\n予約番号: ${r.id ?? '(不明)'}\n氏名: ${r.name}\n予約日時: ${r.date} ${r.time_slot}\n人数: ${r.party_size}名\n体験内容: ${TYPE_LABELS[r.type] ?? r.type}\n管理画面: ${adminUrl}`
+}
+
 // 新規予約の通知（お寺宛てメール・LINEグループ・お客様への自動返信）を送る。
 // 3つは並行して送り、どれかが失敗しても他は止めない。例外は投げない
 // （呼び出し元の予約登録を失敗扱いにしないため。失敗はVercelのログに残る）。
@@ -46,12 +52,9 @@ export async function notifyNewReservation(r: NewReservationNotice): Promise<voi
     const typeLabel = TYPE_LABELS[type] ?? type
     const typeLabelEn = TYPE_LABELS_EN[type] ?? type
     const toEmail = process.env.NOTIFY_EMAIL!
-    const adminUrl = `${process.env.SITE_URL ?? ''}/admin/reservations${id ? `?id=${id}` : ''}`
 
     const [lineResult, staffMailResult, replyResult] = await Promise.allSettled([
-      sendLinePush(
-        `【新規予約】${isEnglish ? '（英語フォーム）' : ''}\n予約番号: ${id ?? '(不明)'}\n氏名: ${name}\n予約日時: ${date} ${time_slot}\n人数: ${party_size}名\n体験内容: ${typeLabel}\n管理画面: ${adminUrl}`
-      ),
+      sendLinePush(buildReservationLineText(r)),
 
       // お寺への通知メール（スタッフ向けのため日本語のまま）
       resend.emails.send({
