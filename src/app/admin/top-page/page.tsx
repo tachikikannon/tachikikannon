@@ -19,7 +19,7 @@ const FIELDS: { section: string; fields: Field[] }[] = [
     section: '除夜・元旦ヒーロー（毎年使用）',
     fields: [
       { key: 'newyear_hero_start', label: '公開の開始日時（日本時間）', hint: '例：2026-12-31 12:30　この日時から、トップが除夜・元旦特別護摩の案内に自動で切り替わります。毎年、日時を直してお使いください。', defaultValue: NY.newyear_hero_start },
-      { key: 'newyear_hero_end', label: '公開の終了日時（日本時間）', hint: '例：2027-01-01 13:30　この日時を過ぎると、自動で通常のヒーローに戻ります。下の「大黒天護摩ヒーロー」の「元旦特別護摩」も同じ日時で終わるため、次の年に使うときは先にこの日時を新しい年に直してください。', defaultValue: NY.newyear_hero_end },
+      { key: 'newyear_hero_end', label: '公開の終了日時（日本時間）', hint: '例：2027-01-01 02:00　この日時を過ぎると、自動で通常のヒーローに戻ります。下の「大黒天護摩ヒーロー」の「元旦特別護摩」も同じ日時で終わるため、次の年に使うときは先にこの日時を新しい年に直してください。', defaultValue: NY.newyear_hero_end },
       { key: 'newyear_hero_date', label: '開門の日付', defaultValue: NY.newyear_hero_date, translatable: true },
       { key: 'newyear_hero_open', label: '開門の時刻', defaultValue: NY.newyear_hero_open },
       { key: 'newyear_hero_close', label: '閉門時刻の案内', defaultValue: NY.newyear_hero_close, translatable: true },

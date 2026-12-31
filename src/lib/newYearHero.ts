@@ -4,7 +4,7 @@
 
 export const NEW_YEAR_HERO_DEFAULTS: Record<string, string> = {
   newyear_hero_start: '2026-12-31 12:30',
-  newyear_hero_end: '2027-01-01 13:30',
+  newyear_hero_end: '2027-01-01 02:00',
   newyear_hero_date: '12月31日（木）',
   newyear_hero_date_en: 'Thu, December 31',
   newyear_hero_open: '23:45',
