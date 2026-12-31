@@ -8,8 +8,8 @@ export const NEW_YEAR_HERO_DEFAULTS: Record<string, string> = {
   newyear_hero_date: '12月31日（木）',
   newyear_hero_date_en: 'Thu, December 31',
   newyear_hero_open: '23:45',
-  newyear_hero_close: '閉門時刻は未定です（昨年は14時に閉門）',
-  newyear_hero_close_en: 'Closing time to be decided (2 PM last year)',
+  newyear_hero_close: '閉門時刻は未定です（昨年は午前2時に閉門）',
+  newyear_hero_close_en: 'Closing time to be decided (2 AM last year)',
 }
 
 /** 「2026-12-31 12:30」（日本時間）をミリ秒に直す。読み取れない書き方のときは null */
