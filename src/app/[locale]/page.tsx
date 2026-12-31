@@ -13,6 +13,9 @@ import YouTubeAutoplay from '@/components/YouTubeAutoplay'
 import HeroReveal from '@/components/HeroReveal'
 import HeroMediaCycle from '@/components/HeroMediaCycle'
 import GomaHero from '@/components/GomaHero'
+import NewYearHero from '@/components/NewYearHero'
+import HeroSchedule from '@/components/HeroSchedule'
+import { NEW_YEAR_HERO_DEFAULTS, heroPhaseAt, parseJstDateTime } from '@/lib/newYearHero'
 import { ChuzenjiStructuredData } from '@/components/StructuredData'
 import { createPublicSupabaseClient } from '@/lib/supabase-server'
 import { getLocalizedContent, pickLocalized } from '@/lib/site-content'
@@ -155,7 +158,7 @@ export default async function HomePage({
     next: { revalidate: 60 },
   })
   const siteContentRows: { key: string; value: string }[] = siteContentRes.ok ? await siteContentRes.json() : []
-  const content: Record<string, string> = { ...DEFAULT_CONTENT }
+  const content: Record<string, string> = { ...DEFAULT_CONTENT, ...NEW_YEAR_HERO_DEFAULTS }
   siteContentRows.forEach(row => { if (row.value) content[row.key] = row.value })
   const aboutCards      = pj<typeof DEFAULT_ABOUT_CARDS>(getLocalizedContent(content, 'top_about_cards', loc), DEFAULT_ABOUT_CARDS)
   const experienceCardsDefault = loc === 'en' ? DEFAULT_EXPERIENCE_CARDS_EN : DEFAULT_EXPERIENCE_CARDS
@@ -209,6 +212,13 @@ export default async function HomePage({
   // off（または未設定）のときは通常のヒーローを表示する
   const gomaHeroMode = content['goma_hero_mode']
   const showGomaHero = gomaHeroMode === 'ganjitsu' || gomaHeroMode === 'normal'
+  // 除夜・元旦ヒーロー（毎年使う）。公開期間の間だけ表示し、終わったら通常のヒーローに戻す。
+  // 元旦特別護摩の受付ヒーローも同じ時刻で終わりにする（管理画面が「表示する：元旦特別護摩」のままでも戻る）
+  const newYearStart = parseJstDateTime(content['newyear_hero_start']) ?? parseJstDateTime(NEW_YEAR_HERO_DEFAULTS.newyear_hero_start)!
+  const newYearEnd = parseJstDateTime(content['newyear_hero_end']) ?? parseJstDateTime(NEW_YEAR_HERO_DEFAULTS.newyear_hero_end)!
+  // eslint-disable-next-line react-hooks/purity -- サーバーで描画した時点の時刻が必要
+  const newYearPhase = heroPhaseAt(Date.now(), newYearStart, newYearEnd)
+  const newYearNews = (newsList as News[] | null)?.find(n => n.title.includes('除夜'))
   const accessAddress = getLocalizedContent(content, 'access_address', loc)
   const accessCar = getLocalizedContent(content, 'access_car', loc)
   const accessBus = getLocalizedContent(content, 'access_bus', loc)
@@ -248,43 +258,61 @@ export default async function HomePage({
     src: s.src, alt: s.alt, month: s.month, caption: loc === 'en' ? (s.caption_en || s.caption_ja) : s.caption_ja,
   }))
 
+  const gomaHero = (
+    <GomaHero mode={gomaHeroMode === 'normal' ? 'normal' : 'ganjitsu'} locale={loc} videoSrc={heroBgVideo || undefined} />
+  )
+  const normalHero = (
+    <HeroReveal
+      className="min-h-[100svh]"
+      bottomLiftPx={60}
+      staggerChildren
+      eyebrow={heroEn}
+      heading={heroTitle.replace(/\\n/g, '\n')}
+      verticalHeading={loc !== 'en'}
+      subheadingLogoSrc={loc === 'en' ? undefined : '/images/chuzenji/chuzenji-rogo.png'}
+      subheadingLogoAlt="日光山中禅寺"
+      stampSrc={loc === 'en' ? undefined : '/images/tachiki-stamp.png'}
+      photoCaption={loc === 'en' ? undefined : '日光山中禅寺 立木観音'}
+      crestSrc="/images/chuzenji/common/jimon-navy-mask.png"
+      crestTargetCharFrac={0.587}
+      darkColor="#1a2a4a"
+      lightColor="#ffffff"
+      eyebrowDarkColor="#c8a96e"
+      eyebrowLightColor="#c8a96e"
+      background={
+        <HeroMediaCycle imageSrc={heroBgImage} imageAlt="中禅寺 立木観音" videoSrc={heroBgVideo} videoSrc2={heroBgVideo2} videoSrc3={heroBgVideo3} />
+      }
+    >
+      <div className="hero-pop-buttons flex flex-wrap gap-3 justify-center">
+        <Link href="/about" className="btn-gold">{t('ctaAbout')}</Link>
+        <Link href="/prayer" className="btn-outline bg-white/15 backdrop-blur-sm">{t('ctaPrayer')}</Link>
+        <Link href="/#access" className="btn-outline bg-white/15 backdrop-blur-sm">{t('ctaAccess')}</Link>
+      </div>
+    </HeroReveal>
+  )
+
   return (
     <>
       <ChuzenjiStructuredData locale={loc} />
       <Header />
       <main>
         {/* ヒーロー */}
-        {showGomaHero ? (
-          <GomaHero mode={gomaHeroMode as 'ganjitsu' | 'normal'} locale={loc} videoSrc={heroBgVideo || undefined} />
-        ) : (
-        <HeroReveal
-          className="min-h-[100svh]"
-          bottomLiftPx={60}
-          staggerChildren
-          eyebrow={heroEn}
-          heading={heroTitle.replace(/\\n/g, '\n')}
-          verticalHeading={loc !== 'en'}
-          subheadingLogoSrc={loc === 'en' ? undefined : '/images/chuzenji/chuzenji-rogo.png'}
-          subheadingLogoAlt="日光山中禅寺"
-          stampSrc={loc === 'en' ? undefined : '/images/tachiki-stamp.png'}
-          photoCaption={loc === 'en' ? undefined : '日光山中禅寺 立木観音'}
-          crestSrc="/images/chuzenji/common/jimon-navy-mask.png"
-          crestTargetCharFrac={0.587}
-          darkColor="#1a2a4a"
-          lightColor="#ffffff"
-          eyebrowDarkColor="#c8a96e"
-          eyebrowLightColor="#c8a96e"
-          background={
-            <HeroMediaCycle imageSrc={heroBgImage} imageAlt="中禅寺 立木観音" videoSrc={heroBgVideo} videoSrc2={heroBgVideo2} videoSrc3={heroBgVideo3} />
+        <HeroSchedule
+          start={newYearStart}
+          end={newYearEnd}
+          initialPhase={newYearPhase}
+          before={showGomaHero ? gomaHero : normalHero}
+          during={
+            <NewYearHero
+              locale={loc}
+              date={getLocalizedContent(content, 'newyear_hero_date', loc)}
+              open={content['newyear_hero_open']}
+              close={getLocalizedContent(content, 'newyear_hero_close', loc)}
+              newsHref={newYearNews ? `/news/${newYearNews.id}` : undefined}
+            />
           }
-        >
-          <div className="hero-pop-buttons flex flex-wrap gap-3 justify-center">
-            <Link href="/about" className="btn-gold">{t('ctaAbout')}</Link>
-            <Link href="/prayer" className="btn-outline bg-white/15 backdrop-blur-sm">{t('ctaPrayer')}</Link>
-            <Link href="/#access" className="btn-outline bg-white/15 backdrop-blur-sm">{t('ctaAccess')}</Link>
-          </div>
-        </HeroReveal>
-        )}
+          after={gomaHeroMode === 'normal' ? gomaHero : normalHero}
+        />
 
         {/* SNSバナー */}
         <section className="bg-navy py-6">

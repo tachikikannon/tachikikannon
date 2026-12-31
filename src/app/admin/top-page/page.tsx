@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase'
 import { compressImage } from '@/lib/compressImage'
 import { padListToDefault } from '@/lib/site-content'
+import { NEW_YEAR_HERO_DEFAULTS as NY } from '@/lib/newYearHero'
 import ListEditor, { type ListField } from '@/components/admin/ListEditor'
 
 const J = (v: unknown) => JSON.stringify(v)
@@ -15,11 +16,21 @@ type Field = TextField | ListFieldDef | MediaField | SelectField
 
 const FIELDS: { section: string; fields: Field[] }[] = [
   {
+    section: '除夜・元旦ヒーロー（毎年使用）',
+    fields: [
+      { key: 'newyear_hero_start', label: '公開の開始日時（日本時間）', hint: '例：2026-12-31 12:30　この日時から、トップが除夜・元旦特別護摩の案内に自動で切り替わります。毎年、日時を直してお使いください。', defaultValue: NY.newyear_hero_start },
+      { key: 'newyear_hero_end', label: '公開の終了日時（日本時間）', hint: '例：2027-01-01 13:30　この日時を過ぎると、自動で通常のヒーローに戻ります。下の「大黒天護摩ヒーロー」の「元旦特別護摩」も同じ日時で終わるため、次の年に使うときは先にこの日時を新しい年に直してください。', defaultValue: NY.newyear_hero_end },
+      { key: 'newyear_hero_date', label: '開門の日付', defaultValue: NY.newyear_hero_date, translatable: true },
+      { key: 'newyear_hero_open', label: '開門の時刻', defaultValue: NY.newyear_hero_open },
+      { key: 'newyear_hero_close', label: '閉門時刻の案内', defaultValue: NY.newyear_hero_close, translatable: true },
+    ],
+  },
+  {
     section: '大黒天護摩ヒーロー（期間限定）',
     fields: [
       {
         key: 'goma_hero_mode', label: 'トップの表示', type: 'select',
-        hint: '「表示する」を選んで保存すると、トップのヒーローが大黒天護摩祈願の案内に切り替わります（1分ほどで反映）。期間が終わったら「表示しない」に戻してください。背景の炎の動画は「背景の動画1」を使います。',
+        hint: '「表示する」を選んで保存すると、トップのヒーローが大黒天護摩祈願の案内に切り替わります（1分ほどで反映）。「元旦特別護摩」は、上の「除夜・元旦ヒーロー」の終了日時で自動的に終わります。「波之利大黒天護摩」は、期間が終わったら「表示しない」に戻してください。背景の炎の動画は「背景の動画1」を使います。',
         defaultValue: 'off',
         options: [
           { value: 'off', label: '表示しない（通常のヒーロー）' },

@@ -1,0 +1,93 @@
+/* 除夜・元旦特別護摩ヒーローの動き */
+
+.slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1800ms ease-in-out;
+  overflow: hidden;
+}
+.shown { opacity: 1; }
+/* スマホ・タブレットでは文字が下半分に来るので、写真は上側に寄せて主役が文字に隠れないようにする */
+@media (max-width: 1023px) {
+  .slide { bottom: 36%; }
+}
+/* パソコンでは左側に文字が来るので、観音さまのお顔が隠れないよう写真を右へずらす */
+@media (min-width: 1024px) {
+  .slideKannon {
+    left: 16%;
+    right: -16%;
+    mask-image: linear-gradient(to right, transparent 0%, #000 18%);
+  }
+}
+
+/* 写真ごとの切り取り位置。スマホの縦長画面で主役（扁額・炎・観音さま）が収まる位置にしている */
+.posHondo  { object-position: 40% 50%; }
+.posGoma   { object-position: 4% 50%; }
+.posKannon { object-position: 43% 50%; }
+.posEaves  { object-position: 46% 50%; }
+@media (min-width: 1024px) {
+  .posHondo  { object-position: 50% 40%; }
+  .posGoma   { object-position: 50% 45%; }
+  .posKannon { object-position: 50% 30%; }
+  .posEaves  { object-position: 50% 40%; }
+}
+
+.moveIn  { animation: zoom-in 9s linear both; }
+.moveOut { animation: zoom-out 9s linear both; }
+@keyframes zoom-in  { from { transform: scale(1); }    to { transform: scale(1.08); } }
+@keyframes zoom-out { from { transform: scale(1.08); } to { transform: scale(1); } }
+
+.shade {
+  background:
+    linear-gradient(to top, rgba(11, 7, 6, 1) 0%, rgba(11, 7, 6, 1) 36.5%, rgba(11, 7, 6, 0.72) 48%, rgba(11, 7, 6, 0.08) 72%, rgba(11, 7, 6, 0.25) 100%),
+    linear-gradient(to left, rgba(11, 7, 6, 0.6) 0%, rgba(11, 7, 6, 0) 45%);
+}
+@media (min-width: 1024px) {
+  .shade {
+    background:
+      linear-gradient(to top, rgba(11, 7, 6, 0.85) 0%, rgba(11, 7, 6, 0.25) 60%, rgba(11, 7, 6, 0.1) 100%),
+      linear-gradient(to right, rgba(11, 7, 6, 0.72) 0%, rgba(11, 7, 6, 0.1) 60%, rgba(11, 7, 6, 0.55) 100%);
+  }
+}
+
+/* 題字は筆で書き下ろすように、上から下へ1行ずつ現れる */
+.title { text-shadow: 0 0 24px rgba(0, 0, 0, 0.75); }
+.line1, .line2 {
+  display: inline-block;
+  animation: write-down 1100ms cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+.line1 { animation-delay: 300ms; }
+.line2 { animation-delay: 1000ms; }
+@keyframes write-down {
+  from { clip-path: inset(-10% -20% 100% -20%); }
+  to   { clip-path: inset(-10% -20% -10% -20%); }
+}
+
+.rise { animation: rise 900ms ease-out both; }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.spark {
+  position: absolute;
+  bottom: -10px;
+  border-radius: 50%;
+  background: #ffb454;
+  box-shadow: 0 0 6px 1px rgba(255, 122, 30, 0.8);
+  opacity: 0;
+  animation: spark-up linear infinite;
+}
+@keyframes spark-up {
+  0%   { opacity: 0; transform: translate(0, 0); }
+  10%  { opacity: 0.9; }
+  45%  { opacity: 0.7; transform: translate(var(--drift), -38vh); }
+  80%  { opacity: 0; }
+  100% { opacity: 0; transform: translate(calc(var(--drift) * -0.4), -85vh); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moveIn, .moveOut, .line1, .line2, .rise { animation: none; }
+  .sparks { display: none; }
+}
