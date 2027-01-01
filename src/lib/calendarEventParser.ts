@@ -56,10 +56,11 @@ const TIME_RE = /(午前|午後)?\s*(\d{1,2})(?::(\d{2})|時(?:(\d{1,2})分|(半
 const PARTY_RE = /(\d+)\s*(?:名|人)(?:様|さま)?/g
 const UNKNOWN_PARTY_RE = /人数\s*(?:不明|未定|未確認)|\?+\s*(?:名|人)(?:様|さま)?/g
 
-// リッツの「護摩＋念珠」は、念珠を予定の時刻に、護摩をその60分後に入れる
+// リッツの「護摩＋念珠」は、念珠を予定の時刻に、護摩をその60分後に入れる。
+// 「写経＋護摩＋念珠」も同じで、写経は予約に入れない（備考に元の件名が残る）
 const RITZ_GOMA_DELAY_MINUTES = 60
 // 「護摩＆念珠」のように、つないで書かれた内容（間の「＆」「と」などがお名前に残らないように取り除く）
-const JOINED_TYPES_RE = /(護摩(?:祈[願祷禱])?|[数念]珠(?:づくり|作り|つくり)?)[\s&+・、,/と]+(?=護摩|[数念]珠)/g
+const JOINED_TYPES_RE = /(護摩(?:祈[願祷禱])?|[数念]珠(?:づくり|作り|つくり)?|写経)[\s&+・、,/と]+(?=護摩|[数念]珠|写経)/g
 
 // 書き間違いではなく、もともと予約ではない予定によく使われる言葉
 const NOT_RESERVATION_RE = /参拝|見学|会議|打ち?合わ?せ|行事|法要|法話|法事|研修|準備|当番|護摩木|(?:写経|写仏|[数念]珠|[坐座]禅)会/
@@ -150,7 +151,8 @@ export function parseCalendarEvent(e: CalendarEventInput): ParseResult {
     return hasReservationLabel ? { kind: 'unreadable', reason: '内容（護摩・念珠など）がわかりません' } : { kind: 'ignore', suspect: suspectReason(title, false, true) }
   }
   if (/キャンセル|取消|取り消し|中止/.test(title)) return { kind: 'ignore' }
-  const isRitzSet = /リッツ/.test(`${title} ${label}`) && types.length === 2 && types.includes('prayer') && types.includes('jyuzu')
+  const isRitzSet = /リッツ/.test(`${title} ${label}`) 
+    && types.includes('prayer') && types.includes('jyuzu') && types.every(t => ['prayer', 'jyuzu', 'shakyou'].includes(t))
   if (types.length > 1 && !isRitzSet) return { kind: 'unreadable', reason: '内容が2つ以上書かれています。1つずつ予定を分けてください' }
   const type = isRitzSet ? 'jyuzu' : types[0]
 
