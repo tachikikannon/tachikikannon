@@ -130,7 +130,7 @@ function buildDescription(r: SyncRow): string {
     // 説明欄はHTMLとして解釈されるため、お客様の入力がタグとして働かないよう全角にする
     .replace(/</g, '＜').replace(/>/g, '＞')
   const url = `${process.env.SITE_URL ?? ''}/admin/reservations?id=${r.id}`
-  return `${details}\n\n日時・人数・お名前・内容の変更と、削除（キャンセル扱い）は、このカレンダーからもできます。件名の頭に【仮】を付けると仮予約（枠は確保しません）、外すと予約確定になります。ほかの項目は管理画面で直してください。\n<a href="${url}">この予約を管理画面で開く</a>`
+  return `${details}\n\n<a href="${url}">この予約を管理画面で開く</a>`
 }
 
 export type LabelIds = Map<string, string>
