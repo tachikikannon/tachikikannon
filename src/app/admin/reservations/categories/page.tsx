@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useAdminProfile } from '@/lib/useAdminProfile'
-import { isRetiredCategory } from '@/lib/reservationOptions'
 import type { ReservationCategory } from '@/types'
 
 export default function ReservationCategoriesPage() {
@@ -106,7 +105,6 @@ export default function ReservationCategoriesPage() {
               <span className="flex-1 text-sm">
                 {c.is_default && <span className="text-gold mr-1" title="ホームページからの予約に自動で付く区分">★</span>}
                 {c.name}
-                {isRetiredCategory(c) && <span className="text-xs text-gray-400 ml-2">以前の予約の記録用（新しい予約では選べません）</span>}
               </span>
             )}
 

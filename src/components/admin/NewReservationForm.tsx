@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase'
 import { requestCalendarSync } from '@/lib/requestCalendarSync'
 import DaySlotPicker from '@/components/admin/DaySlotPicker'
 import { FREE_STATUSES, getTimeSlots, holdsSlot, reservationTypeLabel } from '@/lib/reservationSlots'
-import { BOOKING_METHODS, RESERVATION_STATUS_LABELS, selectableCategories } from '@/lib/reservationOptions'
+import { BOOKING_METHODS, RESERVATION_STATUS_LABELS } from '@/lib/reservationOptions'
 import type { BookingMethod, ReservationCategory, ReservationStatus, ReservationType } from '@/types'
 
 const STATUS_OPTIONS: ReservationStatus[] = ['confirmed', 'provisional', 'unconfirmed', 'in_progress', 'completed', 'cancelled']
@@ -129,7 +129,7 @@ export default function NewReservationForm({ type, gomaPurpose, date, canEdit, o
               if (isRits && !customer.name) edit({ name: 'リッツ' })
               if (!isRits && customer.name === 'リッツ') edit({ name: '' })
             }}>
-            {selectableCategories(categories).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
         <div className="col-span-2 sm:col-span-1">

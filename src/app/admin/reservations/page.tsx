@@ -8,7 +8,7 @@ import { getTimeSlots, reservationTypeLabel, GOMA_PURPOSE_OPTIONS } from '@/lib/
 import { updateReservationStatus } from '@/lib/reservationStatus'
 import { confirmTakingSlot } from '@/lib/slotConflict'
 import { requestCalendarSync } from '@/lib/requestCalendarSync'
-import { BOOKING_METHODS, bookingMethodLabel, selectableCategories } from '@/lib/reservationOptions'
+import { BOOKING_METHODS, bookingMethodLabel } from '@/lib/reservationOptions'
 import type { AdminProfile, BookingMethod, Reservation, ReservationCategory, ReservationStatus } from '@/types'
 
 type EditForm = {
@@ -647,7 +647,7 @@ export default function AdminReservationsPage() {
                 <select className="admin-input" value={detail.category_id ?? ''}
                   onChange={e => updateCategory(detail.id, e.target.value)}>
                   <option value="">区分なし</option>
-                  {selectableCategories(categories, detail.category_id).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               ) : (
                 <span className="text-sm">{categoryName(detail.category_id)}</span>
