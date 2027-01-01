@@ -271,8 +271,8 @@ export default function AdminReservationSchedulePage() {
       setMissingLabels(data.missingLabels ?? [])
       if (imported?.imported || changes?.edited || changes?.cancelled) load()
       loadOtherEvents()
-      if (data.ok && (imported?.ok === false || changes?.ok === false)) setCalendarNotice('Googleカレンダーの内容に、取り込めなかったものがあります。もう一度お試しください')
-      else if (data.ok) setCalendarNotice(`今日以降の予約${data.count}件をGoogleカレンダーに反映しました（カレンダーから取り込んだもの：新しい予約${imported?.imported ?? 0}件・変更${changes?.edited ?? 0}件・削除${changes?.cancelled ?? 0}件）`)
+      if (data.ok && (imported?.ok === false || changes?.ok === false || data.blocks?.ok === false)) setCalendarNotice('Googleカレンダーの内容に、取り込めなかったものがあります。もう一度お試しください')
+      else if (data.ok) setCalendarNotice(`今日以降の予約${data.count}件をGoogleカレンダーに反映しました（カレンダーから取り込んだもの：新しい予約${imported?.imported ?? 0}件・変更${changes?.edited ?? 0}件・削除${changes?.cancelled ?? 0}件）${data.blocks?.changed ? '。「予約NG」に合わせて、受付の停止・再開も反映しました' : ''}`)
       else if (data.reason === 'not_configured') setCalendarNotice('Googleカレンダー連携の初期設定がまだ済んでいません')
       else setCalendarNotice(`Googleカレンダーに反映できなかった予約があります（成功${data.count ?? 0}件・失敗${data.failed ?? 0}件）`)
     } catch {

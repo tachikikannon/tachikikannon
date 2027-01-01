@@ -1,3 +1,4 @@
+import { readBlockTitle } from '@/lib/calendarBlockParser'
 import type { GomaPurpose, ReservationStatus, ReservationType } from '@/types'
 
 // Googleカレンダーに手で入れた予定（例：「山田様護摩　5名」）を、予約の項目に読み替える。
@@ -94,6 +95,10 @@ function readTime(text: string): string | null {
 export function parseCalendarEvent(e: CalendarEventInput): ParseResult {
   const title = e.title.normalize('NFKC').replace(/\s+/g, ' ').trim() // 全角の数字・空白をそろえる
   const label = e.labelName ?? ''
+  // 「予約不可」「予約NG」は、受付を止める予定（googleCalendarBlocks.ts）。予約としては扱わない
+  const block = readBlockTitle(title)
+  if (block === 'block') return { kind: 'ignore' }
+  if (block === 'conditional') return { kind: 'unreadable', reason: '「予約不可」の範囲がわかりません。受付は止まっていません' }
   if (NOT_RESERVATION_LABELS.includes(label)) return { kind: 'ignore' }
 
   const hasReservationLabel = RESERVATION_LABELS.includes(label)

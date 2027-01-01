@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { requireActiveAdmin } from '@/lib/requireActiveAdmin'
 import { syncUpcomingReservationsToCalendar } from '@/lib/googleCalendar'
 import { applyCalendarChanges, syncReservationKeepingEdits } from '@/lib/googleCalendarChanges'
+import { syncCalendarBlocks } from '@/lib/googleCalendarBlocks'
 import { importCalendarEvents } from '@/lib/googleCalendarImport'
 
 // 管理画面で予約を登録・変更・削除したあとに、Googleカレンダーへ反映する窓口。
@@ -21,9 +22,10 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null) as { id?: unknown; all?: unknown; deletions?: unknown } | null
   if (body?.all === true) {
     const deletions = body.deletions === 'cancel' || body.deletions === 'restore' ? body.deletions : undefined
+    const blocks = await syncCalendarBlocks()
     const { untouched, ...changes } = await applyCalendarChanges({ immediate: true, deletions })
     const imported = await importCalendarEvents({ immediate: true })
-    return NextResponse.json({ ...await syncUpcomingReservationsToCalendar(new Set(untouched)), imported, changes })
+    return NextResponse.json({ ...await syncUpcomingReservationsToCalendar(new Set(untouched)), imported, changes, blocks })
   }
   if (typeof body?.id === 'string' && UUID_RE.test(body.id)) {
     return NextResponse.json(await syncReservationKeepingEdits(body.id))

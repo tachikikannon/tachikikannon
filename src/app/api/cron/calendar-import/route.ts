@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { applyCalendarChanges } from '@/lib/googleCalendarChanges'
+import { syncCalendarBlocks } from '@/lib/googleCalendarBlocks'
 import { sendDailyCalendarDigest } from '@/lib/googleCalendarDigest'
 import { importCalendarEvents } from '@/lib/googleCalendarImport'
 
@@ -21,12 +22,14 @@ export async function GET(req: Request) {
   // 続けて呼ばれても、GoogleやSupabaseに負荷をかけないようにする
   if (Date.now() - lastRunAt < MIN_INTERVAL_MS) return NextResponse.json({ ok: true, throttled: true })
   lastRunAt = Date.now()
+  // 「予約NG」は急ぎのことが多いため、最初に反映する
+  const blocks = await syncCalendarBlocks()
   // 先に削除を反映する（消して入れ直した予定が「同じ予約がある」と判定されないように）
   const changes = await applyCalendarChanges()
   const { ok, imported, failed, skipped } = await importCalendarEvents()
   const digest = await sendDailyCalendarDigest()
   return NextResponse.json({
-    ok: ok && changes.ok, imported, failed: failed + changes.failed, skipped: skipped.length,
-    edited: changes.edited, cancelled: changes.cancelled, held: changes.held.length, notices: changes.notices.length, digest,
+    ok: ok && changes.ok && blocks.ok, imported, failed: failed + changes.failed, skipped: skipped.length,
+    edited: changes.edited, cancelled: changes.cancelled, held: changes.held.length, notices: changes.notices.length, blocks: blocks.changed, digest,
   })
 }

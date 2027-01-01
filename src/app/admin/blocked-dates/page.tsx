@@ -52,7 +52,8 @@ export default function BlockedDatesPage() {
   return (
     <div className="p-8 max-w-3xl">
       <h1 className="text-2xl font-serif text-navy mb-2">予約不可日の管理</h1>
-      <p className="text-sm text-gray-500 mb-8">法要・行事などで予約を受け付けない日を登録します。登録した日は予約フォームで選択できなくなります。</p>
+      <p className="text-sm text-gray-500 mb-8">法要・行事などで予約を受け付けない日を登録します。登録した日は予約フォームで選択できなくなります。<br />
+        Googleカレンダー「ご予約」に「予約不可」「予約NG」と入れた日も、ここに自動で追加されます（5分ほどかかります）。再開するときは、カレンダーの予定を消してください。</p>
 
       {/* 追加フォーム */}
       <div className="bg-white rounded-xl shadow p-6 mb-8">
