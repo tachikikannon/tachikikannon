@@ -111,11 +111,12 @@ export function parseCalendarEvent(e: CalendarEventInput): ParseResult {
   }
   const titleParty = readPartySize(title)
   // 「護摩木の準備」のような予定を取り込まないよう、人数・敬称・ラベルなど予約の手がかりを求める
-  const looksLikeReservation = hasReservationLabel || titleParty !== null || /様|リッツ|サンクチュアリ|JTB/.test(title)
+  const looksLikeReservation = hasReservationLabel || titleParty !== null || /様|リッツ|サンクチュアリ|JTB|団体/.test(title)
   if (!looksLikeReservation) return { kind: 'ignore' }
   if (types.length === 0) {
     // 参拝だけの予定は予約にしない（予約スケジュールには「参拝・行事・その他」として出る）
-    if (/参拝/.test(title)) return { kind: 'ignore' }
+    // 「団体予約」のラベルは、参拝だけの団体に使う
+    if (/参拝/.test(title) || label === '団体予約') return { kind: 'ignore' }
     return hasReservationLabel ? { kind: 'unreadable', reason: '内容（護摩・念珠など）がわかりません' } : { kind: 'ignore' }
   }
   if (/キャンセル|取消|取り消し|中止/.test(title)) return { kind: 'ignore' }
@@ -141,8 +142,7 @@ export function parseCalendarEvent(e: CalendarEventInput): ParseResult {
 
   const source = `${title} ${label}`
   const categoryKeyword = /リッツ/.test(source) ? 'リッツ'
-    : /JTB|業者/.test(source) ? 'JTB'
-    : /団体/.test(source) ? '団体' : '一般'
+    : /JTB|業者/.test(source) ? 'JTB' : '一般'
 
   let name = title
     .replace(email || /$^/, ' ').replace(phone || /$^/, ' ')

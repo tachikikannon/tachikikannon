@@ -37,10 +37,10 @@ export function reservationLabelName(
   r: { type: ReservationType; name: string }, categoryName: string | null | undefined,
 ): ReservationLabelName {
   const category = categoryName ?? ''
-  // 誰からの予約かを、内容（護摩・念珠など）より優先する
+  // 誰からの予約かを、内容（護摩・念珠など）より優先する。
+  // 「団体予約」は参拝だけの団体に使うため、体験・祈願をする団体は内容のラベルにする
   if (category.includes('リッツ') || r.name.includes('リッツ')) return 'リッツ'
   if (category.includes('サンクチュアリ') || r.name.includes('サンクチュアリ')) return 'サンクチュアリコート'
   if (category.includes('JTB') || category.includes('業者')) return '業者アクティビティー'
-  if (category.includes('団体')) return '団体予約'
   return TYPE_LABEL_NAMES[r.type]
 }
