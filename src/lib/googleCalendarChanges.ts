@@ -24,11 +24,17 @@ const LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000
 // 一度にこれより多く消えたときは操作ミスや不具合を疑い、自動ではキャンセルにしない
 const MAX_AUTO_CANCEL = 5
 
+// 以前、説明欄に入れていた操作の案内文
+const OLD_GUIDE_RE = /(?:日時・人数・お名前・内容の変更と、[^<>\n]*直してください。|変更・キャンセルは管理画面で行ってください。)(?:\n|<br\s*\/?>)?/g
+// 一度の実行で案内文を外す件数の上限（残りは次の実行で外す）
+const MAX_CLEAN = 100
+
 type Notice = { title: string; date: string; reason: string }
 export type CalendarChangesResult = {
   ok: boolean
   edited: number
   cancelled: number
+  cleaned: number // 説明欄から以前の案内文を外した予定
   failed: number
   held: { title: string; date: string }[] // まとめて消され、確認待ちの予約
   notices: Notice[] // 読み取れない変更など、人の確認が必要なもの
@@ -93,6 +99,18 @@ async function adoptEdit(
   return { kind: 'edited', row: updated }
 }
 
+// 説明欄から以前の案内文だけを外す。職員が書き足した文は残す
+async function removeOldGuide(ctx: Context, event: CalendarEvent): Promise<boolean> {
+  const before = event.description ?? ''
+  const description = before.replace(OLD_GUIDE_RE, '')
+  // 管理画面へのリンクは「ホームページが書いた予定」の目印でもあるため、あるときだけ外す
+  if (description === before || !description.includes('この予約を管理画面で開く')) return false
+  if (Date.now() - Date.parse(event.updated ?? '') < SETTLE_MS) return false // 入力の途中かもしれない
+  const res = await callApi(ctx.config, ctx.token, 'PATCH', `/events/${event.id}`, { description })
+  if (!res.ok) throw new Error(`clean ${res.status}: ${await res.text()}`)
+  return true
+}
+
 // 予定に対応する予約番号。予約と関係のない予定は null
 function reservationIdOf(e: CalendarEvent): string | null {
   if (isReservationEventId(e.id)) {
@@ -107,7 +125,7 @@ function reservationIdOf(e: CalendarEvent): string | null {
 export async function applyCalendarChanges(
   { immediate = false, deletions }: { immediate?: boolean; deletions?: 'cancel' | 'restore' } = {},
 ): Promise<CalendarChangesResult> {
-  const result: CalendarChangesResult = { ok: true, edited: 0, cancelled: 0, failed: 0, held: [], notices: [], untouched: [] }
+  const result: CalendarChangesResult = { ok: true, edited: 0, cancelled: 0, cleaned: 0, failed: 0, held: [], notices: [], untouched: [] }
   const config = getConfig()
   if (!config) return result
   try {
@@ -174,6 +192,7 @@ export async function applyCalendarChanges(
           const mark = readWrittenMark(event)
           const upToDate = writtenMark(eventPoint(event)) === writtenMark(point) && mark && writtenMark(mark) === writtenMark(point)
           if (!upToDate) await applyRow(config, token, labelIds, adopted.row)
+          else if (result.cleaned < MAX_CLEAN && await removeOldGuide(ctx, event)) result.cleaned++
         }
       } catch (err) {
         result.failed++

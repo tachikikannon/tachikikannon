@@ -30,6 +30,6 @@ export async function GET(req: Request) {
   const digest = await sendDailyCalendarDigest()
   return NextResponse.json({
     ok: ok && changes.ok && blocks.ok, imported, failed: failed + changes.failed, skipped: skipped.length,
-    edited: changes.edited, cancelled: changes.cancelled, held: changes.held.length, notices: changes.notices.length, blocks: blocks.changed, digest,
+    edited: changes.edited, cancelled: changes.cancelled, cleaned: changes.cleaned, held: changes.held.length, notices: changes.notices.length, blocks: blocks.changed, digest,
   })
 }
