@@ -8,7 +8,8 @@ import { getTimeSlots, reservationTypeLabel, GOMA_PURPOSE_OPTIONS } from '@/lib/
 import { updateReservationStatus } from '@/lib/reservationStatus'
 import { confirmTakingSlot } from '@/lib/slotConflict'
 import { requestCalendarSync } from '@/lib/requestCalendarSync'
-import type { AdminProfile, Reservation, ReservationCategory, ReservationStatus } from '@/types'
+import { BOOKING_METHODS, bookingMethodLabel, selectableCategories } from '@/lib/reservationOptions'
+import type { AdminProfile, BookingMethod, Reservation, ReservationCategory, ReservationStatus } from '@/types'
 
 type EditForm = {
   date: string; time_slot: string; name: string; name_kana: string
@@ -94,6 +95,7 @@ export default function AdminReservationsPage() {
   const [hidePast, setHidePast] = useState(false)
   const [typeFilter, setTypeFilter] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
+  const [methodFilter, setMethodFilter] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [search, setSearch] = useState('')
@@ -247,6 +249,15 @@ export default function AdminReservationsPage() {
     if (detail?.id === id) setDetail(d => d ? { ...d, assigned_admin_id: assigned_admin_id || null } : d)
   }
 
+  async function updateMethod(id: string, method: BookingMethod | '') {
+    const booking_method = method || null
+    const { error } = await supabase.from('reservations').update({ booking_method }).eq('id', id)
+    if (error) { alert('保存に失敗しました：' + error.message); return }
+    requestCalendarSync(id)
+    load()
+    if (detail?.id === id) setDetail(d => d ? { ...d, booking_method } : d)
+  }
+
   async function updateCategory(id: string, category_id: string) {
     await supabase.from('reservations').update({ category_id: category_id || null }).eq('id', id)
     requestCalendarSync(id)
@@ -273,7 +284,8 @@ export default function AdminReservationsPage() {
   const hidePastApplicable = filter === 'unread' || filter === 'all'
   const byType = typeFilter === '' ? byStatus : byStatus.filter(r => r.type === typeFilter)
   const byCategory = categoryFilter === '' ? byType : byType.filter(r => (r.category_id ?? '') === categoryFilter)
-  const byDate = (dateFrom === '' && dateTo === '') ? byCategory : byCategory.filter(r =>
+  const byMethod = methodFilter === '' ? byCategory : byCategory.filter(r => r.booking_method === methodFilter)
+  const byDate = (dateFrom === '' && dateTo === '') ? byMethod : byMethod.filter(r =>
     (dateFrom === '' || r.date >= dateFrom) && (dateTo === '' || r.date <= dateTo)
   )
   const searchQuery = search.trim().toLowerCase()
@@ -318,6 +330,13 @@ export default function AdminReservationsPage() {
             {Object.entries(TYPE_LABELS).map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
             ))}
+          </select>
+        </div>
+        <div>
+          <label className="admin-label">予約方法で絞り込み</label>
+          <select className="admin-input text-sm" value={methodFilter} onChange={e => setMethodFilter(e.target.value)}>
+            <option value="">すべての方法</option>
+            {BOOKING_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
         </div>
         <div>
@@ -372,6 +391,7 @@ export default function AdminReservationsPage() {
                 <th className="text-left px-4 py-3 text-xs text-gray-500">状態</th>
                 <th className="text-left px-4 py-3 text-xs text-gray-500">日付</th>
                 <th className="text-left px-4 py-3 text-xs text-gray-500">種別</th>
+                <th className="text-left px-4 py-3 text-xs text-gray-500 whitespace-nowrap">予約方法</th>
                 <th className="text-left px-4 py-3 text-xs text-gray-500">区分</th>
                 <th className="text-left px-4 py-3 text-xs text-gray-500">お名前</th>
                 <th className="text-left px-4 py-3 text-xs text-gray-500">電話番号</th>
@@ -394,6 +414,7 @@ export default function AdminReservationsPage() {
                     <span className="text-gray-400">{r.time_slot}</span>
                   </td>
                   <td className="px-4 py-3 text-xs whitespace-nowrap">{reservationTypeLabel(r.type, r.goma_purpose)}</td>
+                  <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{r.booking_method ? bookingMethodLabel(r.booking_method) : '—'}</td>
                   <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{categoryName(r.category_id)}</td>
                   <td className="px-4 py-3 font-medium whitespace-nowrap">{r.name}</td>
                   <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{r.phone || '—'}</td>
@@ -415,8 +436,8 @@ export default function AdminReservationsPage() {
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={11} className="px-4 py-8 text-center text-gray-400 text-sm">
-                  {(searchQuery || typeFilter || categoryFilter || dateFrom || dateTo || filter !== 'all' || hidePast) ? '検索条件に一致する予約がありません' : '予約がありません'}
+                <tr><td colSpan={12} className="px-4 py-8 text-center text-gray-400 text-sm">
+                  {(searchQuery || typeFilter || categoryFilter || methodFilter || dateFrom || dateTo || filter !== 'all' || hidePast) ? '検索条件に一致する予約がありません' : '予約がありません'}
                 </td></tr>
               )}
             </tbody>
@@ -440,7 +461,7 @@ export default function AdminReservationsPage() {
             </div>
             <div className="flex items-center gap-1 flex-wrap mb-1.5 text-xs">
               <span className="text-navy font-medium">{TYPE_ICONS[r.type]} {reservationTypeLabel(r.type, r.goma_purpose)}</span>
-              <span className="text-gray-400">・{categoryName(r.category_id)}</span>
+              <span className="text-gray-400">・{categoryName(r.category_id)}{r.booking_method && `・${bookingMethodLabel(r.booking_method)}`}</span>
             </div>
             <p className="font-semibold text-base text-navy mb-2">
               {r.name}<span className="text-xs font-normal text-gray-400 ml-1">様</span>
@@ -463,7 +484,7 @@ export default function AdminReservationsPage() {
         ))}
         {filtered.length === 0 && (
           <p className="bg-white rounded-xl shadow-sm px-4 py-8 text-center text-gray-400 text-sm">
-            {(searchQuery || typeFilter || categoryFilter || dateFrom || dateTo || filter !== 'all' || hidePast) ? '検索条件に一致する予約がありません' : '予約がありません'}
+            {(searchQuery || typeFilter || categoryFilter || methodFilter || dateFrom || dateTo || filter !== 'all' || hidePast) ? '検索条件に一致する予約がありません' : '予約がありません'}
           </p>
         )}
       </div>
@@ -608,12 +629,25 @@ export default function AdminReservationsPage() {
             </dl>
 
             <div className="mt-5 border-t pt-4">
+              <p className="text-xs text-gray-500 mb-2">予約方法</p>
+              {canEdit ? (
+                <select className="admin-input" aria-label="予約方法" value={detail.booking_method ?? ''}
+                  onChange={e => updateMethod(detail.id, e.target.value as BookingMethod | '')}>
+                  <option value="">未設定</option>
+                  {BOOKING_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+                </select>
+              ) : (
+                <span className="text-sm">{bookingMethodLabel(detail.booking_method)}</span>
+              )}
+            </div>
+
+            <div className="mt-5 border-t pt-4">
               <p className="text-xs text-gray-500 mb-2">区分</p>
               {canEdit ? (
                 <select className="admin-input" value={detail.category_id ?? ''}
                   onChange={e => updateCategory(detail.id, e.target.value)}>
                   <option value="">区分なし</option>
-                  {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {selectableCategories(categories, detail.category_id).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               ) : (
                 <span className="text-sm">{categoryName(detail.category_id)}</span>

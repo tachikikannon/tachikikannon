@@ -3,6 +3,7 @@ import { createHash, createSign } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { RESERVATION_LABELS, reservationLabelName } from '@/lib/reservationLabels'
 import { nowInJST, parseSlotMinutes, reservationTypeLabel, toDateStr } from '@/lib/reservationSlots'
+import { bookingMethodLabel } from '@/lib/reservationOptions'
 import type { ReservationType } from '@/types'
 
 // 予約をGoogleカレンダー（立木観音の「ご予約」）へ反映する（ホームページ → カレンダー）。
@@ -20,7 +21,7 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 export const TIME_ZONE = 'Asia/Tokyo'
 // 予約枠が30分刻みのため、予定の長さも30分で表示する（実際の所要時間ではない）
 const EVENT_MINUTES = 30
-export const SYNC_COLUMNS = 'id,type,date,time_slot,name,name_kana,phone,email,party_size,notes,status,goma_purpose,locale,created_at,updated_at,'
+export const SYNC_COLUMNS = 'id,type,date,time_slot,name,name_kana,phone,email,party_size,notes,status,goma_purpose,booking_method,locale,created_at,updated_at,'
   + 'category:reservation_categories!category_id(name),assignee:admin_profiles!assigned_admin_id(name)'
 
 export const STATUS_LABELS: Record<string, string> = {
@@ -41,6 +42,7 @@ export type SyncRow = {
   notes: string | null
   status: string
   goma_purpose: string | null
+  booking_method: string | null
   locale: string | null
   created_at: string
   updated_at: string
@@ -115,6 +117,7 @@ function buildDescription(r: SyncRow): string {
     ['日時', `${r.date} ${r.time_slot}`],
     ['人数', `${r.party_size}名`],
     ['備考', r.notes],
+    ['予約方法', r.booking_method && bookingMethodLabel(r.booking_method)],
     ['区分', r.category?.name],
     ['担当者', r.assignee?.name],
     ['言語', r.locale === 'en' ? '英語フォームからの予約' : null],

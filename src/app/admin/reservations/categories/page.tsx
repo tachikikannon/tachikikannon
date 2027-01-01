@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useAdminProfile } from '@/lib/useAdminProfile'
+import { isRetiredCategory } from '@/lib/reservationOptions'
 import type { ReservationCategory } from '@/types'
 
 export default function ReservationCategoriesPage() {
@@ -69,8 +70,8 @@ export default function ReservationCategoriesPage() {
     <div className="p-8 max-w-2xl">
       <h1 className="text-2xl font-serif text-navy mb-2">予約区分の管理</h1>
       <p className="text-sm text-gray-500 mb-8">
-        「一般予約」「団体」「リッツ予約」など、予約を分類するための区分を管理します。
-        ★の区分は予約サイトから送信された予約に自動的に設定されます。
+        「一般」「リッツ」「JTB」など、どなたの予約かを分けるための区分です（電話・FAXなどの受け方は「予約方法」で分けます）。
+        ★の区分は、ホームページからの予約に自動で付きます。
       </p>
 
       {canEdit && (
@@ -103,8 +104,9 @@ export default function ReservationCategoriesPage() {
                 onKeyDown={e => { if (e.key === 'Enter') saveEdit() }} autoFocus />
             ) : (
               <span className="flex-1 text-sm">
-                {c.is_default && <span className="text-gold mr-1" title="予約サイトからの予約に自動設定される区分">★</span>}
+                {c.is_default && <span className="text-gold mr-1" title="ホームページからの予約に自動で付く区分">★</span>}
                 {c.name}
+                {isRetiredCategory(c) && <span className="text-xs text-gray-400 ml-2">以前の予約の記録用（新しい予約では選べません）</span>}
               </span>
             )}
 

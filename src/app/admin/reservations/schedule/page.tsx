@@ -6,10 +6,11 @@ import { getTimeSlots, nowInJST, reservationTypeLabel, GOMA_PURPOSE_OPTIONS } fr
 import { updateReservationStatus } from '@/lib/reservationStatus'
 import { confirmTakingSlot } from '@/lib/slotConflict'
 import { requestCalendarSync } from '@/lib/requestCalendarSync'
+import { BOOKING_METHODS, bookingMethodLabel, selectableCategories } from '@/lib/reservationOptions'
 import { OTHER_EVENT_LABELS, RESERVATION_LABELS, reservationLabelName } from '@/lib/reservationLabels'
-import NewReservationForm from '@/components/admin/NewReservationForm'
+import EntryForm from '@/components/admin/EntryForm'
 import OtherEventForm from '@/components/admin/OtherEventForm'
-import type { AdminProfile, OtherCalendarEvent, Reservation, ReservationCategory, ReservationStatus } from '@/types'
+import type { AdminProfile, BookingMethod, OtherCalendarEvent, Reservation, ReservationCategory, ReservationStatus } from '@/types'
 
 type EditForm = {
   date: string; time_slot: string; name: string; name_kana: string
@@ -85,8 +86,10 @@ export default function AdminReservationSchedulePage() {
   const [missingLabels, setMissingLabels] = useState<string[]>([])
   const [calendarSkipped, setCalendarSkipped] = useState<{ title: string; date: string; reason: string }[]>([])
   const [otherEvents, setOtherEvents] = useState<OtherCalendarEvent[]>([])
-  // 参拝・行事・その他の入力画面。'new' は追加、予定を入れると変更
-  const [otherForm, setOtherForm] = useState<OtherCalendarEvent | 'new' | null>(null)
+  // 参拝・行事・その他の予定の変更画面
+  const [otherForm, setOtherForm] = useState<OtherCalendarEvent | null>(null)
+  // 予約・予定の追加画面。開いたときの日付を入れる
+  const [entryDate, setEntryDate] = useState<string | null>(null)
   const [otherEventsError, setOtherEventsError] = useState(false)
   // カレンダーでの変更のうち、確認が必要なもの（読み取れない変更・まとめて消された予定）
   const [calendarChecks, setCalendarChecks] = useState<{ title: string; date: string; reason: string }[]>([])
@@ -239,6 +242,15 @@ export default function AdminReservationSchedulePage() {
     if (detail?.id === id) setDetail(d => d ? { ...d, assigned_admin_id: assigned_admin_id || null } : d)
   }
 
+  async function updateMethod(id: string, method: BookingMethod | '') {
+    const booking_method = method || null
+    const { error } = await supabase.from('reservations').update({ booking_method }).eq('id', id)
+    if (error) { alert('保存に失敗しました：' + error.message); return }
+    requestCalendarSync(id)
+    load()
+    if (detail?.id === id) setDetail(d => d ? { ...d, booking_method } : d)
+  }
+
   async function updateCategory(id: string, category_id: string) {
     await supabase.from('reservations').update({ category_id: category_id || null }).eq('id', id)
     requestCalendarSync(id)
@@ -328,11 +340,10 @@ export default function AdminReservationSchedulePage() {
           <button onClick={() => changeMonth(-1)} className="px-3 py-1.5 rounded border bg-white text-sm hover:bg-gray-50">‹</button>
           <span className="text-sm font-medium text-navy w-28 text-center">{monthLabel}</span>
           <button onClick={() => changeMonth(1)} className="px-3 py-1.5 rounded border bg-white text-sm hover:bg-gray-50">›</button>
-          <button onClick={goToday} className="btn-primary text-xs px-3 py-1.5">今日</button>
+          <button onClick={goToday} className="px-3 py-1.5 rounded border bg-white text-xs hover:bg-gray-50">今日</button>
           {canEdit && (
-            <button onClick={() => setOtherForm('new')}
-              className="px-3 py-1.5 rounded border bg-white text-xs hover:bg-gray-50">
-              ＋ 参拝・行事・その他
+            <button onClick={() => setEntryDate(selectedDate ?? dstr(today))} className="btn-primary text-xs px-3 py-1.5">
+              ＋ 予約・予定を追加
             </button>
           )}
           {canEdit && (
@@ -448,7 +459,12 @@ export default function AdminReservationSchedulePage() {
         <div className="bg-white rounded-xl shadow overflow-hidden">
             <div className="p-4 border-b flex items-center justify-between">
               <h2 className="font-medium text-navy text-sm">{selectedDateLabel}　（予約{dayList.length}件）</h2>
-              <button onClick={() => setSelectedDate(null)} className="text-gray-400 hover:text-gray-600 text-lg">✕</button>
+              <div className="flex items-center gap-3">
+                {canEdit && (
+                  <button onClick={() => setEntryDate(selectedDate)} className="btn-primary text-xs px-3 py-1.5">＋ この日に追加</button>
+                )}
+                <button onClick={() => setSelectedDate(null)} aria-label="閉じる" className="text-gray-400 hover:text-gray-600 text-lg">✕</button>
+              </div>
             </div>
             {dayOtherEvents.length > 0 && (
               <div className="px-4 py-3 border-b bg-gray-50">
@@ -481,6 +497,7 @@ export default function AdminReservationSchedulePage() {
                 <tr>
                   <th className="text-left px-4 py-2.5 text-xs text-gray-500">時間</th>
                   <th className="text-left px-4 py-2.5 text-xs text-gray-500">種別</th>
+                  <th className="text-left px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">予約方法</th>
                   <th className="text-left px-4 py-2.5 text-xs text-gray-500">区分</th>
                   <th className="text-left px-4 py-2.5 text-xs text-gray-500">お名前</th>
                   <th className="text-left px-4 py-2.5 text-xs text-gray-500">担当者</th>
@@ -493,6 +510,7 @@ export default function AdminReservationSchedulePage() {
                   <tr key={r.id} onClick={() => openDetail(r)} className="hover:bg-blue-50 cursor-pointer">
                     <td className="px-4 py-2.5 whitespace-nowrap font-medium text-navy">{r.time_slot}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap">{reservationTypeLabel(r.type, r.goma_purpose)}</td>
+                    <td className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">{r.booking_method ? bookingMethodLabel(r.booking_method) : '—'}</td>
                     <td className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">{categoryName(r.category_id)}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap">{r.name}</td>
                     <td className="px-4 py-2.5 text-xs text-gray-500">{adminName(r.assigned_admin_id)}</td>
@@ -507,7 +525,7 @@ export default function AdminReservationSchedulePage() {
                   </tr>
                 ))}
                 {dayList.length === 0 && (
-                  <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400 text-sm">この日の予約はありません</td></tr>
+                  <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400 text-sm">この日の予約はありません</td></tr>
                 )}
               </tbody>
             </table>
@@ -517,8 +535,7 @@ export default function AdminReservationSchedulePage() {
 
       {otherForm && (
         <OtherEventForm
-          event={otherForm === 'new' ? null : otherForm}
-          initialDate={selectedDate ?? dstr(today)}
+          event={otherForm}
           onClose={() => setOtherForm(null)}
           onSaved={() => { setOtherForm(null); loadOtherEvents() }}
         />
@@ -663,12 +680,25 @@ export default function AdminReservationSchedulePage() {
               </dl>
 
               <div className="mt-5 border-t pt-4">
+                <p className="text-xs text-gray-500 mb-2">予約方法</p>
+                {canEdit ? (
+                  <select className="admin-input" aria-label="予約方法" value={detail.booking_method ?? ''}
+                    onChange={e => updateMethod(detail.id, e.target.value as BookingMethod | '')}>
+                    <option value="">未設定</option>
+                    {BOOKING_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+                  </select>
+                ) : (
+                  <span className="text-sm">{bookingMethodLabel(detail.booking_method)}</span>
+                )}
+              </div>
+
+              <div className="mt-5 border-t pt-4">
                 <p className="text-xs text-gray-500 mb-2">区分</p>
                 {canEdit ? (
                   <select className="admin-input" value={detail.category_id ?? ''}
                     onChange={e => updateCategory(detail.id, e.target.value)}>
                     <option value="">区分なし</option>
-                    {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    {selectableCategories(categories, detail.category_id).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 ) : (
                   <span className="text-sm">{categoryName(detail.category_id)}</span>
@@ -727,11 +757,16 @@ export default function AdminReservationSchedulePage() {
         </div>
       )}
 
-      {/* 選択した日に予約を追加。予約スケジュールから離れずその場で登録できるようにする */}
-      {selectedDate && (
-        <div className="mt-6 max-w-3xl">
-          <h2 className="font-medium text-navy text-sm mb-2">{selectedDateLabel} に予約を追加</h2>
-          <NewReservationForm initialDate={selectedDate} onCreated={() => load()} />
+      {/* 予約も、参拝・行事などの予定も、この1つの画面から追加する */}
+      {entryDate !== null && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 bg-black/50 overflow-y-auto">
+          <div role="dialog" aria-modal="true" aria-label="予約・予定を追加" className="bg-white rounded-xl shadow-xl p-5 w-full max-w-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-medium text-navy">予約・予定を追加</h2>
+              <button onClick={() => setEntryDate(null)} aria-label="閉じる" className="text-gray-400 hover:text-gray-600 text-lg">✕</button>
+            </div>
+            <EntryForm initialDate={entryDate} onCreated={kind => { if (kind === 'event') loadOtherEvents(); else load() }} />
+          </div>
         </div>
       )}
     </div>

@@ -1,255 +1,188 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
-import { useAdminProfile } from '@/lib/useAdminProfile'
 import { requestCalendarSync } from '@/lib/requestCalendarSync'
-import AdminSlotPicker from '@/components/admin/AdminSlotPicker'
-import { FREE_STATUSES, GOMA_PURPOSE_OPTIONS, getTimeSlots, holdsSlot } from '@/lib/reservationSlots'
-import type { ReservationCategory, ReservationStatus, ReservationType } from '@/types'
+import DaySlotPicker from '@/components/admin/DaySlotPicker'
+import { FREE_STATUSES, getTimeSlots, holdsSlot, reservationTypeLabel } from '@/lib/reservationSlots'
+import { BOOKING_METHODS, RESERVATION_STATUS_LABELS, selectableCategories } from '@/lib/reservationOptions'
+import type { BookingMethod, ReservationCategory, ReservationStatus, ReservationType } from '@/types'
 
-const TYPES: { value: ReservationType; label: string }[] = [
-  { value: 'prayer',  label: '祈願' },
-  { value: 'shakyou', label: '写経' },
-  { value: 'shabutu', label: '写仏' },
-  { value: 'jyuzu',   label: '数珠づくり' },
-  { value: 'zazen',   label: '坐禅' },
-]
-const STATUS_LABELS: Record<ReservationStatus, string> = {
-  unconfirmed: '未確認',
-  pending: '未確認',
-  provisional: '仮予約',
-  in_progress: '対応中',
-  confirmed: '予約確定',
-  completed: '完了',
-  cancelled: 'キャンセル',
-}
-const STATUS_OPTIONS: ReservationStatus[] = ['unconfirmed', 'provisional', 'in_progress', 'confirmed', 'completed', 'cancelled']
+const STATUS_OPTIONS: ReservationStatus[] = ['confirmed', 'provisional', 'unconfirmed', 'in_progress', 'completed', 'cancelled']
+const EMPTY_CUSTOMER = { name: '', phone: '', email: '', notes: '', party_size: '1' }
 
 interface Props {
-  /** 指定すると、日時欄の初期値・AdminSlotPickerの表示週をこの日付にする
-      （例：予約スケジュール画面で選んだ日付を引き継ぐ場合） */
-  initialDate?: string
-  /** 予約の登録に成功した直後に呼ばれる（呼び出し側で一覧の再読み込みなどに使う） */
-  onCreated?: (info: { date: string; time_slot: string; name: string }) => void
+  type: ReservationType
+  gomaPurpose: string | null
+  date: string
+  canEdit: boolean
+  /** 予約の登録に成功した直後に、画面に出す予約の説明を渡して呼ばれる */
+  onCreated: (description: string) => void
 }
 
-// /admin/reservations/new（新規予約登録ページ）と /admin/reservations/schedule
-// （予約スケジュール画面から日付を選んだときにその場で表示するフォーム）の
-// 両方から使う、予約登録フォーム本体。ページ側の見出し・案内文などの
-// 「枠」部分は呼び出し側が用意し、このコンポーネントはフォームの中身だけを持つ。
-export default function NewReservationForm({ initialDate, onCreated }: Props) {
+// 祈願・体験の予約の入力欄。種類と日付は EntryForm で選ぶ。
+export default function NewReservationForm({ type, gomaPurpose, date, canEdit, onCreated }: Props) {
   const supabase = createClient()
-  const { canEditReservations: canEdit } = useAdminProfile()
-  const defaults = {
-    type: 'prayer' as ReservationType,
-    date: initialDate ?? '', time_slot: '',
-    name: '', name_kana: '', email: '', phone: '',
-    party_size: 1, notes: '', status: 'confirmed' as ReservationStatus,
-    category_id: '' as string,
-    goma_purpose: 'gokigan' as string,
-  }
   const [categories, setCategories] = useState<ReservationCategory[]>([])
-  const [newRes, setNewRes] = useState(defaults)
-  const [createError, setCreateError] = useState<string | null>(null)
-  const [createSaving, setCreateSaving] = useState(false)
+  const [categoryId, setCategoryId] = useState('')
+  const [method, setMethod] = useState<BookingMethod>('phone')
+  const [status, setStatus] = useState<ReservationStatus>('confirmed')
+  const [customer, setCustomer] = useState(EMPTY_CUSTOMER)
+  const [picked, setPicked] = useState<{ type: ReservationType; date: string; slot: string } | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const [ritsWarning, setRitsWarning] = useState<string | null>(null)
-  const [justAdded, setJustAdded] = useState<{ date: string; time_slot: string; name: string } | null>(null)
 
-  async function load() {
-    const { data: categoryData } = await supabase.from('reservation_categories').select('*').order('sort_order')
-    setCategories(categoryData ?? [])
-    // 職員が直接追加する予約は「一般予約（予約サイト）」以外の区分をデフォルトにする
-    const defaultCategory = (categoryData ?? []).find(c => !c.is_default) ?? categoryData?.[0]
-    setNewRes(f => ({ ...f, category_id: defaultCategory?.id ?? '' }))
-  }
-  useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // 種類や日付を変えたら、前に選んだ時間は使わない
+  const time = picked && date && picked.type === type && picked.date === date
+    && getTimeSlots(type, Number(date.split('-')[1]), gomaPurpose).includes(picked.slot) ? picked.slot : ''
+
+  useEffect(() => {
+    supabase.from('reservation_categories').select('*').order('sort_order').then(({ data }) => {
+      const list = (data ?? []) as ReservationCategory[]
+      setCategories(list)
+      setCategoryId((list.find(c => c.is_default) ?? list[0])?.id ?? '')
+    })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // リッツの予約を入力しようとしている時、その同時刻にリッツ以外の数珠づくり・
   // 護摩祈願が両方とも既に入っている場合は、リッツ用の枠が確保できないため
   // 入力時に忠告文を出す（送信自体は止めない）。
   useEffect(() => {
     const ritsCategoryId = categories.find(c => c.name.includes('リッツ'))?.id
-    if (!ritsCategoryId || newRes.category_id !== ritsCategoryId || !newRes.date || !newRes.time_slot || !holdsSlot(newRes.status)) {
-      setRitsWarning(null)
-      return
+    let stale = false
+    async function check() {
+      if (!ritsCategoryId || categoryId !== ritsCategoryId || !time || !holdsSlot(status)) { setRitsWarning(null); return }
+      const { data } = await supabase.from('reservations').select('type,category_id')
+        .eq('date', date).eq('time_slot', time)
+        .in('type', ['jyuzu', 'prayer'])
+        .not('status', 'in', `(${FREE_STATUSES.join(',')})`)
+      if (stale) return
+      const others = (data ?? []).filter(r => r.category_id !== ritsCategoryId)
+      setRitsWarning(others.some(r => r.type === 'jyuzu') && others.some(r => r.type === 'prayer')
+        ? 'リッツ予約不可（この時間帯はリッツ以外の数珠づくり・護摩祈願が両方とも入っているため、リッツの枠を確保できません）'
+        : null)
     }
-    supabase.from('reservations').select('type,category_id')
-      .eq('date', newRes.date).eq('time_slot', newRes.time_slot)
-      .in('type', ['jyuzu', 'prayer'])
-      .not('status', 'in', `(${FREE_STATUSES.join(',')})`)
-      .then(({ data }) => {
-        const others = (data ?? []).filter(r => r.category_id !== ritsCategoryId)
-        const hasJyuzu = others.some(r => r.type === 'jyuzu')
-        const hasPrayer = others.some(r => r.type === 'prayer')
-        setRitsWarning(hasJyuzu && hasPrayer
-          ? 'リッツ予約不可（この時間帯はリッツ以外の数珠づくり・護摩祈願が両方とも入っているため、リッツの枠を確保できません）'
-          : null)
-      })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newRes.category_id, newRes.date, newRes.time_slot, newRes.status, categories])
+    check()
+    return () => { stale = true }
+  }, [categoryId, date, time, status, categories]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function submitCreate() {
-    if (!newRes.date || !newRes.time_slot) {
-      setCreateError('日時を選択してください。')
-      return
-    }
-    setCreateSaving(true)
-    setCreateError(null)
+  function edit(patch: Partial<typeof EMPTY_CUSTOMER>) {
+    setCustomer(c => ({ ...c, ...patch }))
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!date) { setError('日付を選んでください。'); return }
+    if (!time) { setError('時間を選んでください。'); return }
+    const partySize = Number(customer.party_size)
+    if (!Number.isInteger(partySize) || partySize < 1) { setError('人数を入力してください。'); return }
+    setSaving(true)
+    setError(null)
     const id = crypto.randomUUID()
-    const { error } = await supabase.from('reservations')
-      .insert({
-        ...newRes,
-        category_id: newRes.category_id || null,
-        goma_purpose: newRes.type === 'prayer' ? newRes.goma_purpose : null,
-        id,
-      })
-    setCreateSaving(false)
-    if (error) { setCreateError('登録に失敗しました：' + error.message); return }
+    const name = customer.name.trim()
+    const { error: insertError } = await supabase.from('reservations').insert({
+      id, type, date, time_slot: time, status,
+      name, name_kana: '', phone: customer.phone.trim(), email: customer.email.trim(),
+      party_size: partySize, notes: customer.notes,
+      category_id: categoryId || null,
+      booking_method: method,
+      goma_purpose: gomaPurpose,
+    })
+    setSaving(false)
+    if (insertError) { setError('登録に失敗しました：' + insertError.message); return }
     requestCalendarSync(id)
-    setJustAdded({ date: newRes.date, time_slot: newRes.time_slot, name: newRes.name })
-    onCreated?.({ date: newRes.date, time_slot: newRes.time_slot, name: newRes.name })
     // 管理画面からの手入力（電話予約等）は確定メールを送らない
     // （お客様がWeb予約後に職員がステータスを確定に変える場合のみ送信＝updateStatus側の処理）
 
-    // 種別・区分・日付は続けやすいよう保持し、時間とお客様情報だけリセットして次の登録に備える
-    setNewRes(f => ({ ...defaults, type: f.type, category_id: f.category_id, date: f.date, goma_purpose: f.goma_purpose }))
+    // 予約方法・区分・状態は続けやすいよう残し、時間とお客様の情報だけ空に戻す
+    setCustomer(EMPTY_CUSTOMER)
+    setPicked(null)
+    setRefreshKey(n => n + 1)
+    onCreated(`${date} ${time} ${reservationTypeLabel(type, gomaPurpose)}${name ? `「${name}」様` : ''}の予約`)
   }
 
   return (
-    <div className="bg-white rounded-xl shadow p-5">
-      {!canEdit && (
-        <p className="text-sm text-gray-500 bg-gray-50 border border-gray-200 rounded-lg p-4 mb-4">
-          閲覧のみのアカウントです。予約の登録は管理者にご依頼ください。
-        </p>
-      )}
-
-      <div className="mb-4">
-        <label className="admin-label">種別</label>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {TYPES.map(t => (
-            <label key={t.value} className={`border rounded-lg p-2.5 cursor-pointer text-sm transition-colors
-              ${newRes.type === t.value ? 'border-navy bg-navy/5 font-medium' : 'border-gray-200 hover:border-navy/40'}`}>
-              <input type="radio" name="new-type" value={t.value} className="sr-only"
-                checked={newRes.type === t.value}
-                onChange={() => setNewRes(f => ({ ...f, type: t.value, time_slot: '' }))} />
-              {t.label}
-            </label>
-          ))}
-        </div>
+    <form onSubmit={submit} className="space-y-4">
+      <div>
+        <p className="admin-label">時間</p>
+        <DaySlotPicker reservationType={type} gomaPurpose={gomaPurpose} date={date} selectedTime={time}
+          onSelect={slot => setPicked(slot ? { type, date, slot } : null)}
+          tentative={status === 'provisional'} refreshKey={refreshKey} canEdit={canEdit} />
       </div>
 
-      {newRes.type === 'prayer' && (
-        <div className="mb-4">
-          <label className="admin-label">護摩の内容</label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {GOMA_PURPOSE_OPTIONS.map(p => (
-              <label key={p.value} className={`border rounded-lg p-2.5 cursor-pointer text-sm transition-colors
-                ${newRes.goma_purpose === p.value ? 'border-navy bg-navy/5 font-medium' : 'border-gray-200 hover:border-navy/40'}`}>
-                <input type="radio" name="new-goma-purpose" value={p.value} className="sr-only"
-                  checked={newRes.goma_purpose === p.value}
-                  onChange={() => setNewRes(f => {
-                    // 新車祈願（〜14:00）から他の内容（〜11:30）に切り替えたとき、選択中の時間が
-                    // その内容の枠に無ければ選択を解除する
-                    const month = f.date ? Number(f.date.split('-')[1]) : 0
-                    const keepTime = !f.time_slot || (month > 0 && getTimeSlots('prayer', month, p.value).includes(f.time_slot))
-                    return { ...f, goma_purpose: p.value, time_slot: keepTime ? f.time_slot : '' }
-                  })} />
-                {p.label}
-              </label>
-            ))}
-          </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-4">
+        <div>
+          <label className="admin-label" htmlFor="res-method">予約方法</label>
+          <select id="res-method" className="admin-input" value={method} onChange={e => setMethod(e.target.value as BookingMethod)}>
+            {BOOKING_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+          </select>
         </div>
-      )}
-
-      <div className="mb-4">
-        <label className="admin-label">区分</label>
-        <select className="admin-input" value={newRes.category_id}
-          onChange={e => {
-            const category_id = e.target.value
-            const categoryName = categories.find(c => c.id === category_id)?.name ?? ''
-            setNewRes(f => ({
-              ...f,
-              category_id,
-              // リッツ予約は個々のお客様名がわからないことが多いため、お名前が
+        <div>
+          <label className="admin-label" htmlFor="res-category">区分</label>
+          <select id="res-category" className="admin-input" value={categoryId}
+            onChange={e => {
+              setCategoryId(e.target.value)
+              // リッツの予約は個々のお客様名がわからないことが多いため、お名前が
               // 未入力ならリッツと自動入力する（既に入力済みの名前は上書きしない）
-              name: categoryName.includes('リッツ') && !f.name ? 'リッツ' : f.name,
-            }))
-          }}>
-          <option value="">区分なし</option>
-          {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+              const isRits = categories.find(c => c.id === e.target.value)?.name.includes('リッツ')
+              if (isRits && !customer.name) edit({ name: 'リッツ' })
+              if (!isRits && customer.name === 'リッツ') edit({ name: '' })
+            }}>
+            {selectableCategories(categories).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+        <div className="col-span-2 sm:col-span-1">
+          <label className="admin-label" htmlFor="res-status">状態</label>
+          <select id="res-status" className="admin-input" value={status}
+            onChange={e => {
+              const next = e.target.value as ReservationStatus
+              // 埋まっている枠を選べるのは仮予約だけなので、ほかの状態に変えたら時間を選び直してもらう
+              if (!holdsSlot(status) && holdsSlot(next)) setPicked(null)
+              setStatus(next)
+            }}>
+            {STATUS_OPTIONS.map(s => <option key={s} value={s}>{RESERVATION_STATUS_LABELS[s]}</option>)}
+          </select>
+        </div>
+      </div>
+      {status === 'provisional' && (
+        <p className="text-xs text-gray-500">仮予約は、枠を確保せず、予定として表示するだけです。決まったら「予約確定」に変えてください。</p>
+      )}
+
+      <div className="grid grid-cols-[1fr_6rem] gap-3">
+        <div>
+          <label className="admin-label" htmlFor="res-name">お名前</label>
+          <input id="res-name" className="admin-input" value={customer.name} onChange={e => edit({ name: e.target.value })} />
+        </div>
+        <div>
+          <label className="admin-label" htmlFor="res-party">人数</label>
+          <input id="res-party" type="number" min={1} inputMode="numeric" className="admin-input"
+            value={customer.party_size} onFocus={e => e.target.select()} onChange={e => edit({ party_size: e.target.value })} />
+        </div>
+      </div>
+      <div className="grid sm:grid-cols-2 gap-x-3 gap-y-4">
+        <div>
+          <label className="admin-label" htmlFor="res-phone">電話番号（なくても可）</label>
+          <input id="res-phone" type="tel" className="admin-input" value={customer.phone} onChange={e => edit({ phone: e.target.value })} />
+        </div>
+        <div>
+          <label className="admin-label" htmlFor="res-email">メール（なくても可）</label>
+          <input id="res-email" type="email" className="admin-input" value={customer.email} onChange={e => edit({ email: e.target.value })} />
+        </div>
+      </div>
+      <div>
+        <label className="admin-label" htmlFor="res-notes">備考（なくても可）</label>
+        <textarea id="res-notes" rows={2} className="admin-input" value={customer.notes} onChange={e => edit({ notes: e.target.value })} />
       </div>
 
-      <div className="mb-4">
-        <label className="admin-label">状態</label>
-        <select className="admin-input" value={newRes.status}
-          onChange={e => {
-            const status = e.target.value as ReservationStatus
-            // 埋まっている枠を選べるのは仮予約だけなので、ほかの状態に変えたら時間を選び直してもらう
-            setNewRes(f => ({ ...f, status, time_slot: !holdsSlot(f.status) && holdsSlot(status) ? '' : f.time_slot }))
-          }}>
-          {STATUS_OPTIONS.map(s => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
-        </select>
-        <p className="text-[11px] text-gray-400 mt-1">
-          {newRes.status === 'provisional'
-            ? '仮予約は、枠を確保せず、予定として表示するだけです。決まったら「予約確定」に変えてください。'
-            : '電話等で直接受けた予約は「予約確定」のままで問題ありません。枠を確保せず表示だけするときは「仮予約」を選んでください。'}
-        </p>
-      </div>
-
-      <div className="mb-4">
-        <label className="admin-label">日時</label>
-        <AdminSlotPicker
-          reservationType={newRes.type}
-          gomaPurpose={newRes.type === 'prayer' ? newRes.goma_purpose : null}
-          selectedDate={newRes.date}
-          selectedTime={newRes.time_slot}
-          onSelectSlot={(date, time_slot) => setNewRes(f => ({ ...f, date, time_slot }))}
-          initialDate={initialDate}
-          tentative={newRes.status === 'provisional'}
-        />
-        {newRes.date && newRes.time_slot && (
-          <p className="text-xs text-navy bg-navy/5 rounded px-2 py-1.5 mt-2">
-            選択中：{newRes.date} {newRes.time_slot}
-          </p>
-        )}
-      </div>
-
-      <div className="mb-4">
-        <label className="admin-label">参加人数</label>
-        <input type="number" min={1} className="admin-input w-24"
-          value={newRes.party_size}
-          onChange={e => setNewRes(f => ({ ...f, party_size: Number(e.target.value) }))} />
-        <span className="text-sm text-gray-500 ml-2">名</span>
-      </div>
-
-      <div className="mb-4">
-        <label className="admin-label">お名前</label>
-        <input className="admin-input" value={newRes.name}
-          onChange={e => setNewRes(f => ({ ...f, name: e.target.value }))} />
-      </div>
-      <div className="mb-4">
-        <label className="admin-label">備考（任意）</label>
-        <textarea className="admin-input min-h-[70px]" value={newRes.notes}
-          onChange={e => setNewRes(f => ({ ...f, notes: e.target.value }))} />
-      </div>
       {ritsWarning && (
-        <p className="text-amber-700 bg-amber-50 border border-amber-200 rounded-lg text-sm p-3 mb-3">
-          ⚠️ {ritsWarning}
-        </p>
+        <p className="text-amber-700 bg-amber-50 border border-amber-200 rounded-lg text-sm p-3">⚠️ {ritsWarning}</p>
       )}
+      {error && <p role="alert" className="text-red-600 text-sm">{error}</p>}
 
-      {createError && <p className="text-red-600 text-sm mb-3">{createError}</p>}
-
-      {justAdded && (
-        <p className="text-green-700 bg-green-50 border border-green-200 rounded-lg text-sm p-3 mb-3">
-          ✓ {justAdded.date} {justAdded.time_slot} に{justAdded.name ? `「${justAdded.name}」様の` : ''}予約を登録しました。続けて別の予約を登録できます。
-        </p>
-      )}
-
-      <button onClick={submitCreate} disabled={createSaving || !canEdit} className="btn-primary w-full text-center disabled:opacity-50">
-        {createSaving ? '登録中...' : 'この内容で予約を追加'}
+      <button type="submit" disabled={saving || !canEdit} className="btn-primary w-full text-center disabled:opacity-50">
+        {saving ? '登録中...' : 'この内容で予約を追加'}
       </button>
-    </div>
+    </form>
   )
 }

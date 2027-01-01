@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useAdminProfile } from '@/lib/useAdminProfile'
+import { bookingMethodLabel } from '@/lib/reservationOptions'
 import type { AdminActivityLog, AdminProfile, Contact, Reservation, ReservationCategory } from '@/types'
 
 const TARGET_TABLES = ['reservations', 'contacts'] as const
@@ -40,7 +41,7 @@ const RESERVATION_TYPE_LABELS: Record<string, string> = {
 const FIELD_LABELS: Record<string, string> = {
   date: '予約日', time_slot: '時間帯', title: '件名（カレンダー）', reason: '理由', start: '日時（カレンダー）', status: 'ステータス', goma_purpose: '祈願の内容', name: 'お名前', name_kana: 'フリガナ',
   email: 'メール', phone: '電話番号', party_size: '人数', notes: 'メモ',
-  category_id: '区分', type: '予約種別', locale: '言語',
+  category_id: '区分', booking_method: '予約方法', type: '予約種別', locale: '言語',
   subject: '件名', message: '本文', source: '種別',
   confirmation_email_sent: '確定メール送信', auto_reply_sent: '自動返信送信済み',
 }
@@ -148,6 +149,7 @@ export default function AdminActivityLogsPage() {
   function formatValue(table: string | null, key: string, value: unknown) {
     if (value === null || value === '' || value === undefined) return '（空）'
     if (key === 'category_id') return categoryName(value as string)
+    if (key === 'booking_method') return bookingMethodLabel(value as string)
     if (key === 'type') return RESERVATION_TYPE_LABELS[value as string] ?? String(value)
     if (key === 'source') return value === 'event_application' ? '行事申込み' : 'お問い合わせ'
     if (typeof value === 'boolean') return value ? 'はい' : 'いいえ'
@@ -179,7 +181,7 @@ export default function AdminActivityLogsPage() {
     if (log.action === 'delete') {
       const snap = (log.old_value ?? {}) as Record<string, unknown>
       const keys = log.target_table === 'reservations'
-        ? ['time_slot', 'email', 'phone', 'party_size', 'notes', 'category_id']
+        ? ['time_slot', 'email', 'phone', 'party_size', 'notes', 'category_id', 'booking_method']
         : ['email', 'message']
       const rows = keys.filter(k => snap[k] !== undefined && snap[k] !== null && snap[k] !== '')
       if (rows.length === 0) return null

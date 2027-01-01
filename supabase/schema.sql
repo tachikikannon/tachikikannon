@@ -211,6 +211,7 @@ create table if not exists reservations (
   status            text not null default 'unconfirmed',
   locale            text not null default 'ja',
   category_id       uuid references reservation_categories(id) on delete set null,
+  booking_method    text,
   goma_purpose      text,
   confirmation_email_sent boolean not null default false,
   auto_reply_sent   boolean not null default false,
@@ -219,6 +220,9 @@ create table if not exists reservations (
   updated_at        timestamptz not null default now(),
   created_at        timestamptz not null default now()
 );
+alter table reservations drop constraint if exists reservations_booking_method_check;
+alter table reservations add constraint reservations_booking_method_check
+  check (booking_method in ('homepage','phone','fax','email'));
 alter table reservations drop constraint if exists reservations_type_check;
 alter table reservations add constraint reservations_type_check
   check (type in ('prayer','shakyou','shabutu','jyuzu','zazen'));

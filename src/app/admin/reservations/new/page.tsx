@@ -2,7 +2,7 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import NewReservationForm from '@/components/admin/NewReservationForm'
+import EntryForm from '@/components/admin/EntryForm'
 
 function NewReservationPageContent() {
   const searchParams = useSearchParams()
@@ -10,7 +10,7 @@ function NewReservationPageContent() {
   const initialDateParam = searchParams.get('date') ?? ''
 
   return (
-    <div className="p-8 max-w-3xl">
+    <div className="p-4 sm:p-8 max-w-3xl">
       <div className="flex items-center justify-between mb-1 flex-wrap gap-3">
         <h1 className="text-2xl font-serif text-navy">新規予約登録</h1>
         <div className="flex items-center gap-4">
@@ -19,11 +19,12 @@ function NewReservationPageContent() {
         </div>
       </div>
       <p className="text-sm text-gray-500 mb-6">
-        枠をクリックすると、予約の追加とその場での受付停止／再開が選べます。定員や確保枠などの詳細な設定は「空き状況の詳細設定」で行ってください。
-        {initialDateParam && <span className="block text-navy mt-1">予約スケジュールから：{initialDateParam} の週を表示しています。</span>}
+        種類と日付を選ぶと、必要な項目が出ます。参拝・行事・会議などの予定も、ここから入力できます。
       </p>
 
-      <NewReservationForm initialDate={initialDateParam || undefined} />
+      <div className="bg-white rounded-xl shadow p-5">
+        <EntryForm initialDate={initialDateParam || undefined} />
+      </div>
     </div>
   )
 }

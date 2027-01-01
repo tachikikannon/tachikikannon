@@ -65,6 +65,7 @@ export async function POST(req: Request) {
     ...reservation,
     status: 'unconfirmed',
     category_id: defaultCategory?.id ?? null,
+    booking_method: 'homepage',
   })
 
   if (error) {
