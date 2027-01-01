@@ -24,7 +24,7 @@ export default function NewReservationForm({ type, gomaPurpose, date, canEdit, o
   const supabase = createClient()
   const [categories, setCategories] = useState<ReservationCategory[]>([])
   const [categoryId, setCategoryId] = useState('')
-  const [method, setMethod] = useState<BookingMethod>('phone')
+  const [method, setMethod] = useState<BookingMethod | ''>('') // 空は未設定（選ばなくてもよい）
   const [status, setStatus] = useState<ReservationStatus>('confirmed')
   const [customer, setCustomer] = useState(EMPTY_CUSTOMER)
   const [picked, setPicked] = useState<{ type: ReservationType; date: string; slot: string } | null>(null)
@@ -86,7 +86,7 @@ export default function NewReservationForm({ type, gomaPurpose, date, canEdit, o
       name, name_kana: '', phone: customer.phone.trim(), email: customer.email.trim(),
       party_size: partySize, notes: customer.notes,
       category_id: categoryId || null,
-      booking_method: method,
+      booking_method: method || null,
       goma_purpose: gomaPurpose,
     })
     setSaving(false)
@@ -114,7 +114,8 @@ export default function NewReservationForm({ type, gomaPurpose, date, canEdit, o
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-4">
         <div>
           <label className="admin-label" htmlFor="res-method">予約方法</label>
-          <select id="res-method" className="admin-input" value={method} onChange={e => setMethod(e.target.value as BookingMethod)}>
+          <select id="res-method" className="admin-input" value={method} onChange={e => setMethod(e.target.value as BookingMethod | '')}>
+            <option value="">未設定</option>
             {BOOKING_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
         </div>
