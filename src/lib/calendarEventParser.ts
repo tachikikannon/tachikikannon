@@ -24,7 +24,7 @@ export type ParsedReservation = {
   party_size: number
   notes: string
   status: ReservationStatus
-  categoryName: string
+  categoryKeyword: string // 予約区分の名前に含まれる言葉（名前が少し変わっても見つかるように）
 }
 
 // ignore: 予約ではない（会議・行事など）／ unreadable: 予約らしいが、読み取れない項目がある
@@ -140,9 +140,9 @@ export function parseCalendarEvent(e: CalendarEventInput): ParseResult {
   const party = titleParty ?? readPartySize(description.normalize('NFKC'))
 
   const source = `${title} ${label}`
-  const categoryName = /リッツ/.test(source) ? 'リッツ予約'
-    : /JTB|業者/.test(source) ? 'JTB予約'
-    : /団体/.test(source) ? '団体予約' : '一般予約'
+  const categoryKeyword = /リッツ/.test(source) ? 'リッツ'
+    : /JTB|業者/.test(source) ? 'JTB'
+    : /団体/.test(source) ? '団体' : '一般'
 
   let name = title
     .replace(email || /$^/, ' ').replace(phone || /$^/, ' ')
@@ -176,7 +176,7 @@ export function parseCalendarEvent(e: CalendarEventInput): ParseResult {
         `Googleカレンダーから取り込み：${e.title.trim()}${range}`,
       ].filter(Boolean).join('\n'),
       status: isTentativeTitle(title) ? 'provisional' : /【未確認】/.test(title) ? 'unconfirmed' : 'confirmed',
-      categoryName,
+      categoryKeyword,
     },
   }
 }

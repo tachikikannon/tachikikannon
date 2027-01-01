@@ -75,10 +75,10 @@ export async function importCalendarEvents({ immediate = false } = {}): Promise<
           result.skipped.push({ title, date, reason: '同じ内容の予約がすでにあります' })
           continue
         }
-        const { categoryName, ...reservation } = parsed.value
+        const { categoryKeyword, ...reservation } = parsed.value
         const { error } = await supabase.from('reservations').insert({
           ...reservation, id, name_kana: '',
-          category_id: categories?.find(c => c.name === categoryName)?.id ?? null,
+          category_id: categories?.find(c => c.name.includes(categoryKeyword))?.id ?? null,
         })
         // 23505: 前回、予約の登録までは済んでいた。続き（予定への印付け）から行う
         if (error && error.code !== '23505') throw new Error(error.message)
