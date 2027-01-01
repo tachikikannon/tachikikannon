@@ -1,10 +1,11 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { nowInJST, toDateStr } from '@/lib/reservationSlots'
+import { alertImportProblems, type ImportProblem } from '@/lib/calendarImportAlert'
 import { parseCalendarEvent, type ParsedReservation } from '@/lib/calendarEventParser'
 import {
   LINK_PROPERTY, SYNC_COLUMNS, applyRow, getAccessToken, getConfig, isMarkedNotReservation,
-  isReservationEventId, listEvents, loadLabelIds, reservationIdFor, type SyncRow,
+  isReservationEventId, listEvents, loadLabelIds, reservationIdFor, type CalendarEvent, type SyncRow,
 } from '@/lib/googleCalendar'
 
 // Googleカレンダー「ご予約」に職員が直接入れた予定を、予約として登録する（カレンダー → ホームページ）。
@@ -21,6 +22,15 @@ export type CalendarImportResult = {
   imported: number
   failed: number
   skipped: { title: string; date: string; reason: string }[]
+}
+
+// 1つの予定から2件の予約（念珠と護摩）を作るときの、念珠の予定の長さの上限。護摩の時間と重ならないようにする
+const SET_FIRST_MS = 60 * 60 * 1000
+function shortenForSet(event: CalendarEvent): CalendarEvent {
+  const start = Date.parse(event.start?.dateTime ?? '')
+  const end = Date.parse(event.end?.dateTime ?? '')
+  return end - start > SET_FIRST_MS
+    ? { ...event, end: { dateTime: new Date(start + SET_FIRST_MS).toISOString() } } : event
 }
 
 function normalizeName(name: string): string {
@@ -53,45 +63,55 @@ export async function importCalendarEvents({ immediate = false } = {}): Promise<
     const { data: categories, error: categoryError } = await supabase.from('reservation_categories').select('id,name')
     if (categoryError) throw new Error(categoryError.message)
 
+    const problems: ImportProblem[] = []
     for (const event of candidates) {
       const title = event.summary ?? ''
       const date = (event.start?.date ?? event.start?.dateTime ?? '').slice(0, 10)
+      const labelName = labelNames.get(event.eventLabelId ?? '') ?? null
+      const time = event.start?.dateTime?.slice(11, 16) ?? null
+      const report = (reason: string) =>
+        problems.push({ eventId: event.id, title, date, time, label: labelName, reason, updated: event.updated ?? '' })
+      const skip = (reason: string) => { result.skipped.push({ title, date, reason }); report(reason) }
       const parsed = parseCalendarEvent({
-        title, date,
+        title, date, labelName, time,
         description: event.description ?? '',
-        labelName: labelNames.get(event.eventLabelId ?? '') ?? null,
-        time: event.start?.dateTime?.slice(11, 16) ?? null,
         endTime: event.end?.dateTime?.slice(11, 16) ?? null,
       })
-      if (parsed.kind === 'ignore') continue
-      if (parsed.kind === 'unreadable') { result.skipped.push({ title, date, reason: parsed.reason }); continue }
+      if (parsed.kind === 'ignore') { if (parsed.suspect) report(parsed.suspect); continue }
+      if (parsed.kind === 'unreadable') { skip(parsed.reason); continue }
       if (event.recurrence || event.recurringEventId) {
-        result.skipped.push({ title, date, reason: '繰り返しの予定は取り込めません' })
+        skip('繰り返しの予定は取り込めません')
         continue
       }
       try {
-        const id = reservationIdFor(event.id)
-        if (await isDuplicate(supabase, id, parsed.value)) {
-          result.skipped.push({ title, date, reason: '同じ内容の予約がすでにあります' })
-          continue
+        // 元の予定は1件目の予約に使う。途中で失敗しても次の回に続きからできるよう、元の予定への印付けを最後にする
+        const entries = [
+          ...(parsed.followUp ? [{ id: reservationIdFor(`${event.id}:followUp`), value: parsed.followUp, source: undefined }] : []),
+          { id: reservationIdFor(event.id), value: parsed.value, source: parsed.followUp ? shortenForSet(event) : event },
+        ]
+        const duplicates = await Promise.all(entries.map(e => isDuplicate(supabase, e.id, e.value)))
+        if (duplicates.includes(true)) { skip('同じ内容の予約がすでにあります'); continue }
+        for (const { id, value, source } of entries) {
+          const { categoryKeyword, ...reservation } = value
+          const { error } = await supabase.from('reservations').insert({
+            ...reservation, id, name_kana: '',
+            category_id: categories?.find(c => c.name.includes(categoryKeyword))?.id ?? null,
+          })
+          // 23505: 前回、予約の登録までは済んでいた。続き（予定への印付け）から行う
+          if (error && error.code !== '23505') throw new Error(error.message)
+          const { data: row, error: rowError } = await supabase
+            .from('reservations').select(SYNC_COLUMNS).eq('id', id).single()
+          if (rowError) throw new Error(rowError.message)
+          await applyRow(config, token, labelIds, row as unknown as SyncRow, source)
+          if (!error) result.imported++
         }
-        const { categoryKeyword, ...reservation } = parsed.value
-        const { error } = await supabase.from('reservations').insert({
-          ...reservation, id, name_kana: '',
-          category_id: categories?.find(c => c.name.includes(categoryKeyword))?.id ?? null,
-        })
-        // 23505: 前回、予約の登録までは済んでいた。続き（予定への印付け）から行う
-        if (error && error.code !== '23505') throw new Error(error.message)
-        const { data: row, error: rowError } = await supabase
-          .from('reservations').select(SYNC_COLUMNS).eq('id', id).single()
-        if (rowError) throw new Error(rowError.message)
-        await applyRow(config, token, labelIds, row as unknown as SyncRow, event)
-        if (!error) result.imported++
       } catch (err) {
         result.failed++
         console.error('[googleCalendarImport] import failed:', event.id, err)
       }
     }
+    // 管理画面のボタンから実行したときは画面に出る。LINEには次の定期実行で知らせる
+    if (!immediate) await alertImportProblems(problems)
   } catch (err) {
     console.error('[googleCalendarImport] failed:', err)
     return { ...result, ok: false }

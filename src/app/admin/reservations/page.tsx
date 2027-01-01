@@ -8,7 +8,7 @@ import { getTimeSlots, reservationTypeLabel, GOMA_PURPOSE_OPTIONS } from '@/lib/
 import { updateReservationStatus } from '@/lib/reservationStatus'
 import { confirmTakingSlot } from '@/lib/slotConflict'
 import { requestCalendarSync } from '@/lib/requestCalendarSync'
-import { BOOKING_METHODS, bookingMethodLabel } from '@/lib/reservationOptions'
+import { BOOKING_METHODS, bookingMethodLabel, partyLabel } from '@/lib/reservationOptions'
 import type { AdminProfile, BookingMethod, Reservation, ReservationCategory, ReservationStatus } from '@/types'
 
 type EditForm = {
@@ -582,7 +582,7 @@ export default function AdminReservationsPage() {
                     <dt className="text-gray-500 text-xs">人数</dt>
                     <dd>
                       <input type="number" min={1} className="admin-input w-24"
-                        value={editForm.party_size}
+                        placeholder="不明" value={editForm.party_size || ''}
                         onChange={e => setEditForm(f => f && { ...f, party_size: Number(e.target.value) })} />
                       <span className="text-xs text-gray-500 ml-1">名</span>
                     </dd>
@@ -612,7 +612,7 @@ export default function AdminReservationsPage() {
                   ['フリガナ', detail.name_kana],
                   ['電話番号', detail.phone],
                   ['メール', detail.email],
-                  ['人数', `${detail.party_size}名`],
+                  ['人数', partyLabel(detail.party_size)],
                   ['備考', detail.notes || '—'],
                 ].map(([k, v]) => (
                   <div key={k} className="grid grid-cols-[6rem_1fr] gap-2">

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAdminProfile } from '@/lib/useAdminProfile'
+import { partyLabel } from '@/lib/reservationOptions'
 import { reservationTypeLabel } from '@/lib/reservationSlots'
 import type { ReservationType } from '@/types'
 
@@ -39,7 +40,7 @@ function changesOf(item: Item): string[] {
   }
   if (item.action === 'calendar_delete' || !before || !after) return []
   const lines = Object.keys(FIELD_LABELS).filter(k => k in after).map(k => {
-    const show = (v: string | number | null) => k === 'date' ? dateLabel(String(v)) : k === 'party_size' ? `${v}名` : k === 'status' ? STATUS_LABELS[String(v)] ?? String(v) : String(v ?? '')
+    const show = (v: string | number | null) => k === 'date' ? dateLabel(String(v)) : k === 'party_size' ? partyLabel(Number(v)) : k === 'status' ? STATUS_LABELS[String(v)] ?? String(v) : String(v ?? '')
     return `${FIELD_LABELS[k]}：${show(before[k])} → ${show(after[k])}`
   })
   if ('type' in after || 'goma_purpose' in after) {
@@ -117,7 +118,7 @@ export default function CalendarHistoryPage() {
               </div>
               {item.reservation ? (
                 <p className="font-medium text-navy">
-                  {reservationTypeLabel(item.reservation.type, item.reservation.goma_purpose)}／{dateLabel(item.reservation.date)} {item.reservation.time_slot}／{item.reservation.party_size}名／{item.reservation.name}
+                  {reservationTypeLabel(item.reservation.type, item.reservation.goma_purpose)}／{dateLabel(item.reservation.date)} {item.reservation.time_slot}／{partyLabel(item.reservation.party_size)}／{item.reservation.name}
                 </p>
               ) : <p className="text-sm text-gray-500">（予約の情報がありません）</p>}
               <ul className="text-sm text-gray-600 mt-1 space-y-0.5">

@@ -75,8 +75,8 @@ export default function NewReservationForm({ type, gomaPurpose, date, canEdit, o
     e.preventDefault()
     if (!date) { setError('日付を選んでください。'); return }
     if (!time) { setError('時間を選んでください。'); return }
-    const partySize = Number(customer.party_size)
-    if (!Number.isInteger(partySize) || partySize < 1) { setError('人数を入力してください。'); return }
+    const partySize = Number(customer.party_size) // 空欄は 0（人数不明）
+    if (!Number.isInteger(partySize) || partySize < 0) { setError('人数は数字で入力してください。'); return }
     setSaving(true)
     setError(null)
     const id = crypto.randomUUID()
@@ -156,7 +156,7 @@ export default function NewReservationForm({ type, gomaPurpose, date, canEdit, o
         </div>
         <div>
           <label className="admin-label" htmlFor="res-party">人数</label>
-          <input id="res-party" type="number" min={1} inputMode="numeric" className="admin-input"
+          <input id="res-party" type="number" min={1} inputMode="numeric" className="admin-input" placeholder="不明"
             value={customer.party_size} onFocus={e => e.target.select()} onChange={e => edit({ party_size: e.target.value })} />
         </div>
       </div>

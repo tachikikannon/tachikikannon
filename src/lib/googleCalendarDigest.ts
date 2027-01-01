@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { sendLinePush } from '@/lib/line'
 import { STATUS_LABELS } from '@/lib/googleCalendar'
+import { partyLabel } from '@/lib/reservationOptions'
 import { matchesValues } from '@/lib/calendarEventEdits'
 import { nowInJST, reservationTypeLabel, toDateStr } from '@/lib/reservationSlots'
 import type { ReservationType } from '@/types'
@@ -25,7 +26,7 @@ function describeLog(log: Log, rows: Map<string, Row>): string | null {
   }
   const row = rows.get(log.target_id ?? '')
   if (!row) return null // 管理画面で削除済み。知らせても対応することがない
-  const title = `${reservationTypeLabel(row.type, row.goma_purpose)} ${row.date} ${row.time_slot} ${row.party_size}名 ${row.name}`
+  const title = `${reservationTypeLabel(row.type, row.goma_purpose)} ${row.date} ${row.time_slot} ${partyLabel(row.party_size)} ${row.name}`
   if (log.action === 'calendar_unreadable') {
     return `■読み取れない変更（予約はそのままです）\n${title}\nカレンダーの件名: ${log.new_value?.title ?? ''}\n理由: ${log.new_value?.reason ?? ''}`
   }
@@ -34,7 +35,8 @@ function describeLog(log: Log, rows: Map<string, Row>): string | null {
   const undone = matchesValues(row, before) ? '（元に戻し済み）' : ''
   if (log.action === 'calendar_delete') return `■削除 → キャンセル${undone}\n${title}`
   const changes = Object.keys(FIELD_LABELS).filter(k => k in after).map(k => {
-    const show = (v: string | number | null) => k === 'status' ? STATUS_LABELS[String(v)] ?? v : v
+    const show = (v: string | number | null) => k === 'status' ? STATUS_LABELS[String(v)] ?? v
+      : k === 'party_size' ? partyLabel(Number(v)) : v
     return `${FIELD_LABELS[k]}: ${show(before[k])} → ${show(after[k])}`
   })
   if ('type' in after || 'goma_purpose' in after) {

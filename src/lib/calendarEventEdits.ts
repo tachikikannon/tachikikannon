@@ -1,4 +1,5 @@
 import { isTentativeTitle, parseCalendarEvent, stripTentativeMark } from '@/lib/calendarEventParser'
+import { PARTY_UNKNOWN } from '@/lib/reservationOptions'
 import { GOMA_PURPOSE_OPTIONS, parseSlotMinutes, reservationTypeLabel } from '@/lib/reservationSlots'
 import type { EventPoint } from '@/lib/googleCalendar'
 import type { ReservationType } from '@/types'
@@ -27,7 +28,7 @@ type Read = {
   half: string | null // 午前・午後
   type: ReservationType
   goma: string
-  party: number | null // null: 書かれていない（変更しない）
+  party: number | null // null: 書かれていない（変更しない）。0: 人数不明
   name: string | null
   tentative: boolean // 【仮】が付いている
 }
@@ -37,7 +38,7 @@ const TITLES = new Map<string, { type: ReservationType; goma: string }>([
   ...(['shakyou', 'shabutu', 'jyuzu', 'zazen'] as const).map(type => [reservationTypeLabel(type), { type, goma: '' }] as const),
 ])
 // ホームページが書く件名の形：【仮】午前 写経 3名 お名前
-const TITLE_RE = new RegExp(`^(【仮】|【未確認】)?(?:(午前|午後) )?(${[...TITLES.keys()].join('|')}) (\\d+)名(?: (.*))?$`)
+const TITLE_RE = new RegExp(`^(【仮】|【未確認】)?(?:(午前|午後) )?(${[...TITLES.keys()].join('|')}) (?:(\\d+)名|${PARTY_UNKNOWN})(?: (.*))?$`)
 
 const normalizeName = (name: string) => name.normalize('NFKC').replace(/\s|様|さま/g, '')
 
@@ -48,7 +49,7 @@ function read(p: EventPoint): Read | string {
   if (m) {
     const name = m[5]?.trim() ?? ''
     const cleanName = stripTentativeMark(name)
-    return { date, clock, half: m[2] ?? null, ...TITLES.get(m[3])!, party: Number(m[4]), name: cleanName || null, tentative: m[1] === '【仮】' || cleanName !== name }
+    return { date, clock, half: m[2] ?? null, ...TITLES.get(m[3])!, party: Number(m[4] ?? 0), name: cleanName || null, tentative: m[1] === '【仮】' || cleanName !== name }
   }
   // 人が自由に書き直した件名
   if (/キャンセル|取消|取り消し|中止/.test(p.summary)) return 'キャンセルと書かれています。キャンセルするときは、予定を削除してください'
@@ -56,11 +57,13 @@ function read(p: EventPoint): Read | string {
     title: p.summary, description: '', labelName: '団体予約', date, time: p.start.slice(11) || null, endTime: null,
   })
   if (parsed.kind !== 'reservation') return parsed.kind === 'unreadable' ? parsed.reason : '内容（護摩・念珠など）がわかりません'
+  if (parsed.followUp) return '内容が2つ書かれています。1つずつ予定を分けてください'
   const v = parsed.value
   return {
     date, clock, half: /^午[前後]$/.test(v.time_slot) ? v.time_slot : null,
     type: v.type, goma: v.goma_purpose ?? '',
-    party: /\d\s*(?:名|人)/.test(p.summary.normalize('NFKC')) ? v.party_size : null,
+    party: /\d\s*(?:名|人)/.test(p.summary.normalize('NFKC')) ? v.party_size
+      : p.summary.includes(PARTY_UNKNOWN) ? 0 : null,
     name: v.name === 'お名前未記入' ? null : v.name,
     tentative: isTentativeTitle(p.summary),
   }
@@ -99,7 +102,7 @@ export function readCalendarEdit(base: EventPoint, now: EventPoint, ours: EventP
     patch.time_slot = slot
   }
   if (n.party !== null && n.party !== b.party && o.party === b.party) {
-    if (n.party < 1 || n.party > 1000) return { kind: 'unreadable', reason: '人数がわかりません' }
+    if (n.party < 0 || n.party > 1000) return { kind: 'unreadable', reason: '人数がわかりません' }
     patch.party_size = n.party
   }
   if (n.name !== null && normalizeName(n.name) !== normalizeName(b.name ?? '') && o.name === b.name) patch.name = n.name

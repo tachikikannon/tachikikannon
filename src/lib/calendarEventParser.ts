@@ -21,16 +21,18 @@ export type ParsedReservation = {
   name: string
   email: string
   phone: string
-  party_size: number
+  party_size: number // 0 は人数不明
   notes: string
   status: ReservationStatus
   categoryKeyword: string // 予約区分の名前に含まれる言葉（名前が少し変わっても見つかるように）
 }
 
-// ignore: 予約ではない（会議・行事など）／ unreadable: 予約らしいが、読み取れない項目がある
+// ignore: 予約ではない（会議・行事など）。suspect があるときは、予約の書き間違いかもしれない
+// unreadable: 予約らしいが、読み取れない項目がある
+// followUp: 1つの予定から続けて入れる、2件目の予約（リッツの護摩＋念珠）
 export type ParseResult =
-  | { kind: 'reservation'; value: ParsedReservation }
-  | { kind: 'ignore' }
+  | { kind: 'reservation'; value: ParsedReservation; followUp?: ParsedReservation }
+  | { kind: 'ignore'; suspect?: string }
   | { kind: 'unreadable'; reason: string }
 
 const NOT_RESERVATION_LABELS = ['会議', '行事関係', 'その他']
@@ -52,6 +54,25 @@ const TITLE_WORDS = new RegExp([
 ].join('|'), 'g')
 const TIME_RE = /(午前|午後)?\s*(\d{1,2})(?::(\d{2})|時(?:(\d{1,2})分|(半))?)(?:\s*[~〜\-－]\s*(?:午前|午後)?\s*\d{1,2}(?::\d{2}|時(?:\d{1,2}分|半)?)|\s*[~〜])?/
 const PARTY_RE = /(\d+)\s*(?:名|人)(?:様|さま)?/g
+const UNKNOWN_PARTY_RE = /人数\s*(?:不明|未定|未確認)|\?+\s*(?:名|人)(?:様|さま)?/g
+
+// リッツの「護摩＋念珠」は、念珠を予定の時刻に、護摩をその60分後に入れる
+const RITZ_GOMA_DELAY_MINUTES = 60
+// 「護摩＆念珠」のように、つないで書かれた内容（間の「＆」「と」などがお名前に残らないように取り除く）
+const JOINED_TYPES_RE = /(護摩(?:祈[願祷禱])?|[数念]珠(?:づくり|作り|つくり)?)[\s&+・、,/と]+(?=護摩|[数念]珠)/g
+
+// 書き間違いではなく、もともと予約ではない予定によく使われる言葉
+const NOT_RESERVATION_RE = /参拝|見学|会議|打ち?合わ?せ|行事|法要|法話|法事|研修|準備|当番|護摩木|(?:写経|写仏|[数念]珠|[坐座]禅)会/
+const KANA_TYPE_RE = /じゅず|ジュズ|ねんじゅ|ネンジュ|ごま|ゴマ|しゃきょう|しゃぶつ|ざぜん/
+
+// 予約として読めなかった件名が、書き間違いと思われるときに、その理由を返す
+function suspectReason(title: string, hasType: boolean, hasClue: boolean): string | undefined {
+  if (NOT_RESERVATION_RE.test(title)) return undefined
+  if (!hasType && KANA_TYPE_RE.test(title)) return '内容がひらがな・カタカナのため読み取れません。「数珠」「護摩」のように漢字で書いてください'
+  if (!hasType) return hasClue ? '内容（護摩・数珠など）がわかりません' : undefined
+  if (/NG|不可|OK/i.test(title)) return '受付を止める・受け付ける書き方ではありません。「護摩 予約NG」のように書いてください'
+  return '予約かどうかがわかりません。お名前に「様」を付けるか、人数を「2名」のように書いてください'
+}
 
 // 仮予約の書き方。「仮屋様」のようなお名前と間違えないよう、書き方を限る。
 // 【仮】（仮）「仮」［仮］・閉じカッコだけの 仮）・仮予約。カッコの全角・半角は normalize でそろえてから比べる
@@ -83,6 +104,13 @@ function readPartySize(text: string): number | null {
   return total >= 1 && total <= 1000 ? total : null
 }
 
+// 「10:00」に分を足す
+function addMinutes(clock: string, minutes: number): string {
+  const [h, m] = clock.split(':').map(Number)
+  const total = h * 60 + m + minutes
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
 function readTime(text: string): string | null {
   const m = text.match(TIME_RE)
   if (!m) return null
@@ -112,16 +140,19 @@ export function parseCalendarEvent(e: CalendarEventInput): ParseResult {
   const titleParty = readPartySize(title)
   // 「護摩木の準備」のような予定を取り込まないよう、人数・敬称・ラベルなど予約の手がかりを求める
   const looksLikeReservation = hasReservationLabel || titleParty !== null || /様|リッツ|サンクチュアリ|JTB|団体/.test(title)
-  if (!looksLikeReservation) return { kind: 'ignore' }
+  if (!looksLikeReservation) return { kind: 'ignore', suspect: suspectReason(title, types.length > 0, false) }
   if (types.length === 0) {
     // 参拝だけの予定は予約にしない（予約スケジュールには「参拝・行事・その他」として出る）
     // 「団体予約」のラベルは、参拝だけの団体に使う
-    if (/参拝/.test(title) || label === '団体予約') return { kind: 'ignore' }
-    return hasReservationLabel ? { kind: 'unreadable', reason: '内容（護摩・念珠など）がわかりません' } : { kind: 'ignore' }
+    if (/参拝/.test(title) || label === '団体予約') {
+      return { kind: 'ignore', suspect: KANA_TYPE_RE.test(title) ? suspectReason(title, false, true) : undefined }
+    }
+    return hasReservationLabel ? { kind: 'unreadable', reason: '内容（護摩・念珠など）がわかりません' } : { kind: 'ignore', suspect: suspectReason(title, false, true) }
   }
   if (/キャンセル|取消|取り消し|中止/.test(title)) return { kind: 'ignore' }
-  if (types.length > 1) return { kind: 'unreadable', reason: '内容が2つ以上書かれています。1つずつ予定を分けてください' }
-  const type = types[0]
+  const isRitzSet = /リッツ/.test(`${title} ${label}`) && types.length === 2 && types.includes('prayer') && types.includes('jyuzu')
+  if (types.length > 1 && !isRitzSet) return { kind: 'unreadable', reason: '内容が2つ以上書かれています。1つずつ予定を分けてください' }
+  const type = isRitzSet ? 'jyuzu' : types[0]
 
   // 時間。写経・写仏は「午前」「午後」の枠で受け付けている
   const clock = e.time ? `${Number(e.time.slice(0, 2))}:${e.time.slice(3, 5)}` : readTime(title)
@@ -150,33 +181,35 @@ export function parseCalendarEvent(e: CalendarEventInput): ParseResult {
     .replace(/(?:大人|子供|子ども|小人)?\s*\d+\s*(?:名|人)(?:様|さま)?/g, ' ')
     .replace(/\d{1,2}(?:\/|月)\d{1,2}日?/g, ' ')
     .replace(new RegExp(TIME_RE.source, 'g'), ' ').replace(/午前|午後/g, ' ')
-    .replace(TITLE_WORDS, ' ')
+    .replace(UNKNOWN_PARTY_RE, ' ')
+    .replace(JOINED_TYPES_RE, '$1 ').replace(TITLE_WORDS, ' ')
     .replace(/[()【】[\]「」・、,\/:]/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/\s*(?:様|さま)(?=\s|$)/g, '').trim()
   if (!name) name = /リッツ/.test(source) ? 'リッツ' : 'お名前未記入'
   if (label === 'サンクチュアリコート' && !name.includes('サンクチュアリ')) name += '（サンクチュアリ）'
 
   const range = e.time ? `（${e.time}〜${e.endTime ?? ''}）` : ''
+  const build = (type: ReservationType, slot: string): ParsedReservation => ({
+    type,
+    goma_purpose: type !== 'prayer' ? null
+      : /新車/.test(title) ? 'newcar'
+      : /安産/.test(title) ? 'anzan'
+      : /七五三/.test(title) ? 'shichigosan'
+      : /その他/.test(title) ? 'other' : 'gokigan',
+    date: e.date,
+    time_slot: slot,
+    name, email, phone,
+    party_size: party ?? 0,
+    notes: [
+      description,
+      `Googleカレンダーから取り込み：${e.title.trim()}${range}`,
+    ].filter(Boolean).join('\n'),
+    status: isTentativeTitle(title) ? 'provisional' : /【未確認】/.test(title) ? 'unconfirmed' : 'confirmed',
+    categoryKeyword,
+  })
   return {
     kind: 'reservation',
-    value: {
-      type,
-      goma_purpose: type !== 'prayer' ? null
-        : /新車/.test(title) ? 'newcar'
-        : /安産/.test(title) ? 'anzan'
-        : /七五三/.test(title) ? 'shichigosan'
-        : /その他/.test(title) ? 'other' : 'gokigan',
-      date: e.date,
-      time_slot: timeSlot,
-      name, email, phone,
-      party_size: party ?? 1,
-      notes: [
-        party === null ? '※人数の記載がなかったため、1名で登録しています' : '',
-        description,
-        `Googleカレンダーから取り込み：${e.title.trim()}${range}`,
-      ].filter(Boolean).join('\n'),
-      status: isTentativeTitle(title) ? 'provisional' : /【未確認】/.test(title) ? 'unconfirmed' : 'confirmed',
-      categoryKeyword,
-    },
+    value: build(type, timeSlot),
+    ...(isRitzSet ? { followUp: build('prayer', addMinutes(timeSlot, RITZ_GOMA_DELAY_MINUTES)) } : {}),
   }
 }

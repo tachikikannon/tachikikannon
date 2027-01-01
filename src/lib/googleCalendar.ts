@@ -3,7 +3,7 @@ import { createHash, createSign } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { RESERVATION_LABELS, reservationLabelName } from '@/lib/reservationLabels'
 import { nowInJST, parseSlotMinutes, reservationTypeLabel, toDateStr } from '@/lib/reservationSlots'
-import { bookingMethodLabel } from '@/lib/reservationOptions'
+import { bookingMethodLabel, partyLabel } from '@/lib/reservationOptions'
 import type { ReservationType } from '@/types'
 
 // 予約をGoogleカレンダー（立木観音の「ご予約」）へ反映する（ホームページ → カレンダー）。
@@ -115,7 +115,7 @@ function buildDescription(r: SyncRow): string {
     ['メール', r.email],
     ['内容', reservationTypeLabel(r.type, r.goma_purpose)],
     ['日時', `${r.date} ${r.time_slot}`],
-    ['人数', `${r.party_size}名`],
+    ['人数', partyLabel(r.party_size)],
     ['備考', r.notes],
     ['予約方法', r.booking_method && bookingMethodLabel(r.booking_method)],
     ['区分', r.category?.name],
@@ -169,7 +169,7 @@ export function readWrittenMark(e: CalendarEvent): EventPoint | null {
 
 export function buildEvent(r: SyncRow) {
   const isFixed = r.status === 'confirmed' || r.status === 'completed'
-  const label = `${reservationTypeLabel(r.type, r.goma_purpose)} ${r.party_size}名 ${r.name}`.trim()
+  const label = `${reservationTypeLabel(r.type, r.goma_purpose)} ${partyLabel(r.party_size)} ${r.name}`.trim()
   // 【仮】は枠を確保しない仮予約だけに付ける。カレンダーで付け外しすると、予約の状態も変わる
   const prefix = isFixed ? '' : r.status === 'provisional' ? '【仮】' : '【未確認】'
   const minutes = parseSlotMinutes(r.time_slot)

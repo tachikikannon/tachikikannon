@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useAdminProfile } from '@/lib/useAdminProfile'
-import { bookingMethodLabel } from '@/lib/reservationOptions'
+import { bookingMethodLabel, partyLabel } from '@/lib/reservationOptions'
 import type { AdminActivityLog, AdminProfile, Contact, Reservation, ReservationCategory } from '@/types'
 
 const TARGET_TABLES = ['reservations', 'contacts'] as const
@@ -150,6 +150,7 @@ export default function AdminActivityLogsPage() {
     if (value === null || value === '' || value === undefined) return '（空）'
     if (key === 'category_id') return categoryName(value as string)
     if (key === 'booking_method') return bookingMethodLabel(value as string)
+    if (key === 'party_size') return partyLabel(Number(value))
     if (key === 'type') return RESERVATION_TYPE_LABELS[value as string] ?? String(value)
     if (key === 'source') return value === 'event_application' ? '行事申込み' : 'お問い合わせ'
     if (typeof value === 'boolean') return value ? 'はい' : 'いいえ'

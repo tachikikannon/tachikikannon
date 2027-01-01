@@ -125,7 +125,7 @@ export interface Reservation {
   name_kana: string
   email: string
   phone: string
-  party_size: number
+  party_size: number // 0 は人数不明
   notes: string | null
   status: ReservationStatus
   locale: string

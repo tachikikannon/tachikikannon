@@ -1,6 +1,7 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { nowInJST, reservationTypeLabel, toDateStr } from '@/lib/reservationSlots'
+import { partyLabel } from '@/lib/reservationOptions'
 import { readCalendarEdit, type EditableFields } from '@/lib/calendarEventEdits'
 import {
   LINK_PROPERTY, REPORTED_PROPERTY, SYNC_COLUMNS, TIME_ZONE, applyRow, buildEvent, callApi, eventIdFor, eventPoint,
@@ -41,7 +42,7 @@ function pointOf(row: SyncRow) {
   const e = buildEvent(row)
   return eventPoint({ summary: e.summary, start: { date: e.start.date ?? undefined, dateTime: e.start.dateTime ?? undefined } })
 }
-const shortTitle = (r: SyncRow) => `${reservationTypeLabel(r.type, r.goma_purpose)} ${r.party_size}名 ${r.name}`
+const shortTitle = (r: SyncRow) => `${reservationTypeLabel(r.type, r.goma_purpose)} ${partyLabel(r.party_size)} ${r.name}`
 
 async function writeLog(supabase: Supabase, action: string, id: string | null, oldValue: object | null, newValue: object | null) {
   const { error } = await supabase.from('admin_activity_logs').insert({

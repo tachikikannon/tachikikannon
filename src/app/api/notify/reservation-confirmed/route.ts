@@ -23,6 +23,7 @@ export async function POST(req: Request) {
     const body = await req.json()
     const { name, email, type, date, time_slot, party_size, locale } = body
     const isEnglish = locale === 'en'
+    const hasPartySize = Number(party_size) > 0 // 0 は人数不明。お客様には書かない
     const phoneHours = await phoneHoursForMail(isEnglish ? 'en' : 'ja')
 
     const typeLabel = TYPE_LABELS[type] ?? type
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
             <table style="border-collapse:collapse;width:100%;font-size:14px;margin:20px 0;">
               <tr><th style="text-align:left;padding:8px 12px;background:#f5f2ec;width:140px;">Type</th><td style="padding:8px 12px;border-bottom:1px solid #eee;">${typeLabelEn}</td></tr>
               <tr><th style="text-align:left;padding:8px 12px;background:#f5f2ec;">Confirmed Date &amp; Time</th><td style="padding:8px 12px;border-bottom:1px solid #eee;">${date} ${time_slot}</td></tr>
-              <tr><th style="text-align:left;padding:8px 12px;background:#f5f2ec;">Party Size</th><td style="padding:8px 12px;">${party_size}</td></tr>
+              ${hasPartySize ? `<tr><th style="text-align:left;padding:8px 12px;background:#f5f2ec;">Party Size</th><td style="padding:8px 12px;">${party_size}</td></tr>` : ''}
             </table>
             <p style="background:#fffbf0;border-left:4px solid #c8a96e;padding:12px 16px;font-size:13px;">
               If your plans change, please contact us by phone as soon as possible.
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
             <table style="border-collapse:collapse;width:100%;font-size:14px;margin:20px 0;">
               <tr><th style="text-align:left;padding:8px 12px;background:#f5f2ec;width:120px;">種別</th><td style="padding:8px 12px;border-bottom:1px solid #eee;">${typeLabel}</td></tr>
               <tr><th style="text-align:left;padding:8px 12px;background:#f5f2ec;">確定日時</th><td style="padding:8px 12px;border-bottom:1px solid #eee;">${date} ${time_slot}</td></tr>
-              <tr><th style="text-align:left;padding:8px 12px;background:#f5f2ec;">人数</th><td style="padding:8px 12px;">${party_size}名</td></tr>
+              ${hasPartySize ? `<tr><th style="text-align:left;padding:8px 12px;background:#f5f2ec;">人数</th><td style="padding:8px 12px;">${party_size}名</td></tr>` : ''}
             </table>
             <p style="background:#fffbf0;border-left:4px solid #c8a96e;padding:12px 16px;font-size:13px;">
               ご予定に変更がある場合は、お早めにお電話にてご連絡ください。
