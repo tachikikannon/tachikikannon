@@ -8,7 +8,7 @@ import { BOOKING_METHODS, RESERVATION_STATUS_LABELS } from '@/lib/reservationOpt
 import type { BookingMethod, ReservationCategory, ReservationStatus, ReservationType } from '@/types'
 
 const STATUS_OPTIONS: ReservationStatus[] = ['confirmed', 'provisional', 'unconfirmed', 'in_progress', 'completed', 'cancelled']
-const EMPTY_CUSTOMER = { name: '', phone: '', email: '', notes: '', party_size: '1' }
+const EMPTY_CUSTOMER = { name: '', phone: '', email: '', notes: '', party_size: '' }
 
 interface Props {
   type: ReservationType
