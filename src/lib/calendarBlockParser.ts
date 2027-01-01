@@ -2,10 +2,11 @@ import { getAllTimeSlots, parseSlotMinutes } from '@/lib/reservationSlots'
 import type { ReservationType } from '@/types'
 
 // Googleカレンダーの「予約不可」「予約NG」の予定を、受付を止める日・時間帯に読み替える。
+// 「写経写仏予約可」「写経写仏OK」は、書かれた体験だけを受け付ける（ほかの体験を止める）予定として読む。
 
 const BLOCK_RE = /予約\s*[はをの]?\s*(?:受付|受け付け)?\s*(?:不可|NG)/i
 // 条件つきの書き方は、止める範囲を決められないため読み取らない
-const CONDITION_RE = /以外|以上|以下|未満|解除|可能/
+const CONDITION_RE = /以外|以上|以下|未満|解除|可能|予約\s*可|OK/i
 
 const ALL_TYPES: ReservationType[] = ['prayer', 'shakyou', 'shabutu', 'jyuzu', 'zazen']
 const TYPE_PATTERNS: [ReservationType, RegExp][] = [
@@ -20,19 +21,36 @@ const SLOT_MINUTES = 30
 
 const normalize = (title: string) => title.normalize('NFKC').replace(/\s+/g, ' ').trim()
 
+// 「元旦護摩のため」のような理由は、止める種類とは関係がないため除いて読む
+const withoutReason = (text: string) => text.replace(/^.*(?:のため|の為|につき|により)/, '')
+const findTypes = (text: string) => TYPE_PATTERNS.filter(([, re]) => re.test(text)).map(([type]) => type)
+
+const TYPE_WORD = '(?:護摩(?:祈[願祷禱])?|[御ご]?祈[願祷禱]|写経|写仏|[数念]珠(?:づくり|作り|つくり)?|[坐座]禅)(?:体験)?'
+const ALLOW_RE = new RegExp(`${TYPE_WORD}(?:[\\s・、,/&+と]*${TYPE_WORD})*\\s*(?:のみ|だけ)?\\s*[はが]?\\s*(?:予約|受付)*\\s*(?:可能?|OK)日?`, 'i')
+const DATE_OR_TIME_RE = /\d{1,2}(?:\/|月)\d{1,2}日?|\d{1,2}(?::\d{2}|時(?:\d{1,2}分|半)?)|午前中?|午後|終日|まで|以前|以降|から/g
+
+// 「写経写仏OK」のように、受け付ける体験だけが書かれていれば、その種類を返す。
+// 「山田様 写経OK」のような連絡メモで受付を止めないよう、ほかの言葉があるときは null
+function readAllowedTypes(text: string): ReservationType[] | null {
+  const body = withoutReason(text).replace(DATE_OR_TIME_RE, ' ')
+  const phrase = body.match(ALLOW_RE)?.[0]
+  if (!phrase) return null
+  const rest = body.replace(phrase, ' ').replace(BLOCK_RE, ' ').replace(/その他|他|ほか|すべて|全て/g, ' ')
+  return /^[\sはの()【】[\]「」・、,。:~〜!-]*$/.test(rest) ? findTypes(phrase) : null
+}
+
 export type BlockTitle = 'none' | 'block' | 'conditional'
 export function readBlockTitle(title: string): BlockTitle {
   const text = normalize(title)
+  if (readAllowedTypes(text)) return 'block'
   if (!BLOCK_RE.test(text)) return 'none'
   return CONDITION_RE.test(text) ? 'conditional' : 'block'
 }
 
-// 「元旦護摩のため」のような理由は、止める種類とは関係がないため除いて読む
-const withoutReason = (text: string) => text.replace(/^.*(?:のため|の為|につき|により)/, '')
-
 function readTypes(text: string): ReservationType[] {
-  const rest = withoutReason(text)
-  const types = TYPE_PATTERNS.filter(([, re]) => re.test(rest)).map(([type]) => type)
+  const allowed = readAllowedTypes(text)
+  if (allowed) return ALL_TYPES.filter(type => !allowed.includes(type))
+  const types = findTypes(withoutReason(text))
   return types.length > 0 ? types : ALL_TYPES
 }
 
